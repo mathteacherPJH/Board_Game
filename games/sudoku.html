@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>스도쿠</title>
+<link rel="stylesheet" href="../assets/common.css">
+<style>
+  .sd{display:grid;grid-template-columns:repeat(9,1fr);grid-template-rows:repeat(9,1fr);width:min(540px,92vw);aspect-ratio:1;border:2.5px solid var(--green);border-radius:6px;overflow:hidden;background:#fff;user-select:none}
+  .sd .c{position:relative;display:flex;align-items:center;justify-content:center;border-right:1px solid #d8d3c7;border-bottom:1px solid #d8d3c7;
+    font-size:clamp(16px,4.4vw,26px);font-weight:600;color:#3b6ea5;cursor:pointer;font-variant-numeric:tabular-nums}
+  .sd .c:nth-child(9n){border-right:0}
+  .sd .c:nth-child(9n+3),.sd .c:nth-child(9n+6){border-right:2px solid var(--green)}
+  .sd .c:nth-child(n+19):nth-child(-n+27),.sd .c:nth-child(n+46):nth-child(-n+54){border-bottom:2px solid var(--green)}
+  .sd .c:nth-child(n+73){border-bottom:0}
+  .sd .c.given{color:var(--ink);font-weight:800}
+  .sd .c.peer{background:#F3F0E7}
+  .sd .c.same{background:var(--hl-2)}
+  .sd .c.sel{background:#B9D4C3}
+  .sd .c.err{color:var(--bad)}
+  .sd .c.wrong{background:#F6D5D0}
+  .sd .notes{position:absolute;inset:2px;display:grid;grid-template-columns:repeat(3,1fr);font-size:clamp(7px,1.5vw,10px);color:#8a8378;font-weight:600}
+  .sd .notes i{font-style:normal;display:flex;align-items:center;justify-content:center}
+  .pad{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-top:14px;width:min(540px,92vw)}
+  .pad button{border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px 0;font-size:20px;font-weight:700;color:var(--green);position:relative}
+  .pad button small{display:block;font-size:10px;color:var(--muted);font-weight:600}
+  .pad button.done{opacity:.35}
+  .pad button.wide{font-size:13px}
+  .pad button.on{background:var(--hl-2);border-color:var(--green)}
+</style>
+</head>
+<body>
+<canvas id="bg-canvas"></canvas>
+<div class="wrap">
+  <nav class="top-navbar">
+    <a class="back-btn" href="../index.html">← BACK</a>
+    <div class="navbar-brand-text">SUDOKU</div>
+  </nav>
+  <main class="game-page">
+    <div class="game-head">
+      <div><h1>스도쿠</h1><p>가로줄, 세로줄, 굵은 선으로 나뉜 3×3 칸 안에 1~9가 한 번씩만 들어가게 채우세요.</p></div>
+      <div class="row">
+        <select class="sel" id="level" aria-label="난이도"><option value="easy">쉬움</option><option value="medium" selected>보통</option><option value="hard">어려움</option></select>
+        <button class="btn primary" id="newGame">새 게임</button>
+      </div>
+    </div>
+    <div class="game-grid">
+      <div class="board-box">
+        <div class="sd" id="board" role="grid" aria-label="스도쿠 판"></div>
+        <div class="pad" id="pad"></div>
+        <p class="msg" id="msg" aria-live="polite"></p>
+      </div>
+      <aside>
+        <div class="panel">
+          <h2>기록</h2>
+          <div class="stats">
+            <div class="stat"><b id="time">00:00</b><span>시간</span></div>
+            <div class="stat"><b id="left">0</b><span>남은 칸</span></div>
+          </div>
+          <div class="row" style="margin-top:12px">
+            <button class="btn" id="undo">되돌리기</button>
+            <button class="btn" id="hint">힌트</button>
+            <button class="btn" id="check">검사</button>
+            <button class="btn" id="restart">처음부터</button>
+          </div>
+        </div>
+        <div class="panel">
+          <h2>규칙과 조작</h2>
+          <ul class="rules">
+            <li>칸을 누른 뒤 아래 숫자 버튼이나 키보드 1~9로 입력합니다.</li>
+            <li><b>메모</b>를 켜면 후보 숫자를 작게 적을 수 있습니다. 키보드 N으로도 켜고 끕니다.</li>
+            <li>같은 줄·칸에 겹치는 숫자는 빨간색으로 보입니다.</li>
+            <li><b>검사</b>는 정답과 다른 칸을 표시하고, <b>힌트</b>는 고른 칸(없으면 아무 빈칸)의 답을 알려 줍니다.</li>
+            <li>방향키로 칸을 옮기고, Delete·Backspace로 지웁니다.</li>
+          </ul>
+        </div>
+      </aside>
+    </div>
+  </main>
+</div>
+<script src="../assets/bg.js"></script>
+<script>
+(function(){
+  'use strict';
+  var GIVENS={easy:40,medium:32,hard:26};
+  var $=function(id){return document.getElementById(id)};
+  var puzzle,sol,cur,notes,given,sel=-1,noteMode=false,hist=[],t0=0,timer=null,done=false,wrongMarks={};
+
+  /* ---- 생성기: 무작위로 완성판을 만든 뒤, 답이 하나뿐일 때만 칸을 비움 ---- */
+  var ROW=[],COL=[],BOX=[];
+  for(var i=0;i<81;i++){ROW[i]=Math.floor(i/9);COL[i]=i%9;BOX[i]=Math.floor(ROW[i]/3)*3+Math.floor(COL[i]/3)}
+  function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=a[i];a[i]=a[j];a[j]=t}return a}
+  function masks(g){var r=new Array(9).fill(0),c=new Array(9).fill(0),b=new Array(9).fill(0);
+    for(var i=0;i<81;i++)if(g[i]){var m=1<<g[i];r[ROW[i]]|=m;c[COL[i]]|=m;b[BOX[i]]|=m}return[r,c,b]}
+  function bits(m){var n=0;while(m){m&=m-1;n++}return n}
+  // 답의 개수를 limit개까지 센다 (후보가 가장 적은 칸부터 채움)
+  function count(g,limit,fill){var M=masks(g),r=M[0],c=M[1],b=M[2],n=0;
+    (function rec(){if(n>=limit)return;var best=-1,bm=0,bc=10;
+      for(var i=0;i<81;i++)if(!g[i]){var m=~(r[ROW[i]]|c[COL[i]]|b[BOX[i]])&0x3FE,k=bits(m);if(k<bc){bc=k;best=i;bm=m;if(k<2)break}}
+      if(best<0){n++;return}
+      var ds=[];for(var d=1;d<=9;d++)if(bm&(1<<d))ds.push(d);if(fill)shuffle(ds);
+      for(var x=0;x<ds.length&&n<limit;x++){var d2=ds[x],mm=1<<d2;g[best]=d2;r[ROW[best]]|=mm;c[COL[best]]|=mm;b[BOX[best]]|=mm;rec();
+        if(fill&&n>=limit)return;g[best]=0;r[ROW[best]]&=~mm;c[COL[best]]&=~mm;b[BOX[best]]&=~mm}})();
+    return n}
+  function generate(level){
+    var full=new Array(81).fill(0);count(full,1,true);
+    var g=full.slice(),order=shuffle([...Array(81).keys()]),target=GIVENS[level],filled=81;
+    for(var k=0;k<order.length&&filled>target;k++){var i=order[k],v=g[i];g[i]=0;if(count(g.slice(),2)!==1)g[i]=v;else filled--}
+    return{p:g,s:full}}
+
+  /* ---- 화면 ---- */
+  var board=$('board'),cells=[];
+  for(var i=0;i<81;i++){var d=document.createElement('div');d.className='c';d.dataset.i=i;d.setAttribute('role','gridcell');board.appendChild(d);cells.push(d)}
+  var pad=$('pad');
+  for(var n=1;n<=9;n++){var b=document.createElement('button');b.dataset.n=n;b.innerHTML=n+'<small></small>';pad.appendChild(b)}
+  pad.insertAdjacentHTML('beforeend','<button class="wide" data-n="0">지우기</button><button class="wide" id="noteBtn">메모 끔</button>');
+
+  function conflicts(i){var v=cur[i];if(!v)return false;
+    for(var j=0;j<81;j++)if(j!==i&&cur[j]===v&&(ROW[j]===ROW[i]||COL[j]===COL[i]||BOX[j]===BOX[i]))return true;return false}
+  function render(){
+    var sv=sel>=0?cur[sel]:0,cnt=new Array(10).fill(0),left=0;
+    for(var i=0;i<81;i++){var c=cells[i],v=cur[i];cnt[v]++;if(!v)left++;
+      c.className='c'+(given[i]?' given':'');
+      if(sel>=0&&i!==sel&&(ROW[i]===ROW[sel]||COL[i]===COL[sel]||BOX[i]===BOX[sel]))c.classList.add('peer');
+      if(sv&&v===sv&&i!==sel)c.classList.add('same');
+      if(i===sel)c.classList.add('sel');
+      if(!given[i]&&conflicts(i))c.classList.add('err');
+      if(wrongMarks[i])c.classList.add('wrong');
+      if(v)c.textContent=v;
+      else if(notes[i]){var h='<div class="notes">';for(var d=1;d<=9;d++)h+='<i>'+(notes[i]&(1<<d)?d:'')+'</i>';c.innerHTML=h+'</div>'}
+      else c.textContent='';
+      c.setAttribute('aria-label',(ROW[i]+1)+'행 '+(COL[i]+1)+'열 '+(v||'빈칸'))}
+    pad.querySelectorAll('button[data-n]').forEach(function(b){var n=+b.dataset.n;if(!n)return;var r=9-cnt[n];b.querySelector('small').textContent=r>0?r+'개':'';b.classList.toggle('done',r<=0)});
+    $('noteBtn').textContent=noteMode?'메모 켬':'메모 끔';$('noteBtn').classList.toggle('on',noteMode);
+    $('left').textContent=left;$('undo').disabled=!hist.length}
+  function setMsg(t,bad){var m=$('msg');m.textContent=t||'';m.className='msg'+(bad?' bad':'')}
+  function tick(){var s=Math.floor((Date.now()-t0)/1000);$('time').textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
+
+  function start(newPuzzle){
+    if(newPuzzle){setMsg('퍼즐을 만드는 중…');var r=generate($('level').value);puzzle=r.p;sol=r.s}
+    cur=puzzle.slice();given=puzzle.map(function(v){return v>0});notes=new Array(81).fill(0);hist=[];sel=-1;done=false;wrongMarks={};
+    clearInterval(timer);t0=Date.now();tick();timer=setInterval(tick,1000);setMsg('');render()}
+
+  function put(i,n){
+    if(i<0||given[i]||done)return;
+    if(noteMode&&n){if(cur[i])return;hist.push([i,cur[i],notes[i]]);notes[i]^=(1<<n)}
+    else{if(cur[i]===n&&!notes[i])return;hist.push([i,cur[i],notes[i]]);cur[i]=n;notes[i]=0;
+      if(n){var m=1<<n;for(var j=0;j<81;j++)if(ROW[j]===ROW[i]||COL[j]===COL[i]||BOX[j]===BOX[i])notes[j]&=~m}}
+    delete wrongMarks[i];render();finishCheck()}
+  function finishCheck(){
+    for(var i=0;i<81;i++)if(cur[i]!==sol[i])return;
+    done=true;clearInterval(timer);sel=-1;render();board.classList.remove('celebrate');void board.offsetWidth;board.classList.add('celebrate');
+    setMsg('완성했습니다! 걸린 시간 '+$('time').textContent)}
+
+  board.addEventListener('click',function(e){var c=e.target.closest('.c');if(!c)return;sel=+c.dataset.i;render()});
+  pad.addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;
+    if(b.id==='noteBtn'){noteMode=!noteMode;render();return}
+    put(sel,+b.dataset.n)});
+  document.addEventListener('keydown',function(e){
+    if(e.target.tagName==='SELECT')return;
+    if(e.key>='1'&&e.key<='9'){put(sel,+e.key);e.preventDefault();return}
+    if(e.key==='0'||e.key==='Backspace'||e.key==='Delete'){put(sel,0);e.preventDefault();return}
+    if(e.key==='n'||e.key==='N'){noteMode=!noteMode;render();return}
+    var mv={ArrowUp:-9,ArrowDown:9,ArrowLeft:-1,ArrowRight:1}[e.key];
+    if(mv!==undefined){e.preventDefault();if(sel<0){sel=0}else{var r=ROW[sel],c=COL[sel];
+      if(mv===-9)r=(r+8)%9;if(mv===9)r=(r+1)%9;if(mv===-1)c=(c+8)%9;if(mv===1)c=(c+1)%9;sel=r*9+c}render()}});
+  $('undo').onclick=function(){var h=hist.pop();if(!h)return;cur[h[0]]=h[1];notes[h[0]]=h[2];done=false;render()};
+  $('hint').onclick=function(){if(done)return;var i=sel;
+    if(i<0||given[i]||cur[i]===sol[i]){var e=[];for(var k=0;k<81;k++)if(cur[k]!==sol[k])e.push(k);if(!e.length)return;i=e[Math.floor(Math.random()*e.length)]}
+    sel=i;setMsg((ROW[i]+1)+'행 '+(COL[i]+1)+'열은 '+sol[i]+'입니다.');var nm=noteMode;noteMode=false;put(i,sol[i]);noteMode=nm;render()};
+  $('check').onclick=function(){wrongMarks={};var w=0;for(var i=0;i<81;i++)if(cur[i]&&cur[i]!==sol[i]){wrongMarks[i]=1;w++}
+    render();setMsg(w?'정답과 다른 칸이 '+w+'개 있습니다.':'지금까지 입력한 숫자는 모두 맞습니다.',w>0)};
+  $('restart').onclick=function(){start(false)};
+  $('newGame').onclick=function(){setTimeout(function(){start(true)},10)};
+  start(true);
+})();
+</script>
+</body>
+</html>

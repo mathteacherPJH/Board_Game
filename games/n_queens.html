@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>N-퀸 퍼즐</title>
+<link rel="stylesheet" href="../assets/common.css">
+<style>
+  .qb{display:grid;width:min(540px,92vw);aspect-ratio:1;border:3px solid var(--wood-line);border-radius:6px;overflow:hidden;user-select:none}
+  .qb .c{position:relative;display:flex;align-items:center;justify-content:center;background:var(--wood-1);cursor:pointer;color:var(--green);line-height:1;min-width:0;min-height:0;font-family:"Segoe UI Symbol","Apple Symbols","Noto Sans Symbols 2","DejaVu Sans",serif}
+  .qb .c.dark{background:var(--wood-2)}
+  .qb .c.hit::after{content:"";position:absolute;inset:0;background:rgba(192,57,43,.13)}
+  .qb .c.q span{position:relative;z-index:1}
+  .qb .c.bad span{color:var(--bad)}
+  .qb .c.tip{box-shadow:inset 0 0 0 3px #E0A526}
+  .qb .c:hover{filter:brightness(.97)}
+  .found{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  .found span{font-size:11.5px;background:var(--bg-soft);border-radius:6px;padding:3px 8px;font-family:ui-monospace,Menlo,Consolas,monospace;color:#5C564F}
+</style>
+</head>
+<body>
+<canvas id="bg-canvas"></canvas>
+<div class="wrap">
+  <nav class="top-navbar">
+    <a class="back-btn" href="../index.html">← BACK</a>
+    <div class="navbar-brand-text">N-QUEENS</div>
+  </nav>
+  <main class="game-page">
+    <div class="game-head">
+      <div><h1>N-퀸 퍼즐</h1><p>N×N 체스판에 퀸 N개를, 어느 두 퀸도 서로 공격하지 못하게 놓아 보세요.</p></div>
+      <div class="row">
+        <select class="sel" id="size" aria-label="판 크기"><option>4</option><option>5</option><option>6</option><option>7</option><option selected>8</option><option>9</option><option>10</option></select>
+        <button class="btn primary" id="clear">판 비우기</button>
+      </div>
+    </div>
+    <div class="game-grid">
+      <div class="board-box">
+        <div class="qb" id="board"></div>
+        <p class="msg" id="msg" aria-live="polite"></p>
+      </div>
+      <aside>
+        <div class="panel">
+          <h2>기록</h2>
+          <div class="stats">
+            <div class="stat"><b id="placed">0 / 8</b><span>놓은 퀸</span></div>
+            <div class="stat"><b id="found">0 / 92</b><span>찾은 해 / 전체 해</span></div>
+          </div>
+          <div class="row" style="margin-top:12px">
+            <button class="btn" id="hint">힌트</button>
+            <button class="btn" id="solve">해 하나 보기</button>
+          </div>
+          <div class="row" style="margin-top:10px">
+            <label style="font-size:13px;color:#5C564F"><input type="checkbox" id="showHit"> 공격받는 칸 보기</label>
+          </div>
+          <div class="found" id="foundList"></div>
+        </div>
+        <div class="panel">
+          <h2>규칙과 조작</h2>
+          <ul class="rules">
+            <li>퀸은 가로, 세로, 대각선 방향으로 몇 칸이든 공격할 수 있습니다.</li>
+            <li>칸을 누르면 퀸을 놓고, 다시 누르면 치웁니다.</li>
+            <li>서로 공격하는 퀸은 빨간색으로 표시됩니다.</li>
+            <li>찾은 해는 오른쪽에 기록됩니다. 숫자는 1행부터 퀸이 놓인 열 번호예요.</li>
+            <li><b>힌트</b>는 지금 놓인 퀸을 살려서 완성할 수 있는 다음 칸 하나를 알려 줍니다.</li>
+          </ul>
+        </div>
+      </aside>
+    </div>
+  </main>
+</div>
+<script src="../assets/bg.js"></script>
+<script>
+(function(){
+  'use strict';
+  var $=function(id){return document.getElementById(id)};
+  var TOTAL=[1,1,0,0,2,10,4,40,92,352,724];
+  var N,q,cells,tip=-1,found={};
+
+  function build(){N=+$('size').value;q={};tip=-1;found={};
+    var b=$('board');b.innerHTML='';b.style.gridTemplateColumns=b.style.gridTemplateRows='repeat('+N+',1fr)';cells=[];
+    for(var i=0;i<N*N;i++){var d=document.createElement('div');d.className='c'+(((Math.floor(i/N)+i%N)%2)?' dark':'');d.dataset.i=i;
+      d.style.fontSize='calc(min(540px,92vw) / '+N+' * .62)';d.innerHTML='<span></span>';d.setAttribute('role','button');b.appendChild(d);cells.push(d)}
+    msg('');render()}
+  function msg(t,bad){$('msg').textContent=t;$('msg').className='msg'+(bad?' bad':'')}
+  var R=function(i){return Math.floor(i/N)},C=function(i){return i%N};
+  function attacks(a,b){return R(a)===R(b)||C(a)===C(b)||Math.abs(R(a)-R(b))===Math.abs(C(a)-C(b))}
+  function list(){return Object.keys(q).map(Number)}
+  function render(){
+    var L=list(),show=$('showHit').checked;
+    cells.forEach(function(c,i){var has=!!q[i],bad=has&&L.some(function(j){return j!==i&&attacks(i,j)});
+      c.classList.toggle('q',has);c.classList.toggle('bad',bad);c.classList.toggle('tip',i===tip);
+      c.classList.toggle('hit',show&&!has&&L.some(function(j){return attacks(i,j)}));
+      c.firstChild.textContent=has?'♛':'';c.setAttribute('aria-label',(R(i)+1)+'행 '+(C(i)+1)+'열'+(has?' 퀸':''))});
+    $('placed').textContent=L.length+' / '+N;
+    $('found').textContent=Object.keys(found).length+' / '+TOTAL[N];
+    $('foundList').innerHTML=Object.keys(found).map(function(k){return'<span>'+k+'</span>'}).join('')}
+  function ok(){var L=list();if(L.length!==N)return false;
+    for(var a=0;a<L.length;a++)for(var b=a+1;b<L.length;b++)if(attacks(L[a],L[b]))return false;return true}
+  function key(){var cols=new Array(N);list().forEach(function(i){cols[R(i)]=C(i)+1});return cols.join('-')}
+  function after(){tip=-1;render();var L=list();
+    if(ok()){var k=key(),isNew=!found[k];found[k]=1;render();
+      $('board').classList.remove('celebrate');void $('board').offsetWidth;$('board').classList.add('celebrate');
+      msg(isNew?'성공! 새로운 해를 찾았어요. 다른 해도 찾아보세요.':'성공! 이미 찾은 해예요.');return}
+    var bad=L.some(function(a){return L.some(function(b){return a!==b&&attacks(a,b)})});
+    msg(bad?'서로 공격하는 퀸이 있어요.':'',bad)}
+  // 지금 놓인 퀸(서로 충돌하지 않을 때)을 유지한 채 완성 가능한 해를 찾음
+  function complete(){var L=list(),rowQ=new Array(N).fill(-1);
+    for(var a=0;a<L.length;a++){if(rowQ[R(L[a])]>=0)return null;rowQ[R(L[a])]=C(L[a])}
+    for(var a2=0;a2<L.length;a2++)for(var b=a2+1;b<L.length;b++)if(attacks(L[a2],L[b]))return null;
+    var col=[],d1=[],d2=[];
+    for(var r=0;r<N;r++)if(rowQ[r]>=0){var c=rowQ[r];col[c]=d1[r+c]=d2[r-c+N]=1}
+    function rec(r){if(r===N)return true;if(rowQ[r]>=0)return rec(r+1);
+      for(var c=0;c<N;c++)if(!col[c]&&!d1[r+c]&&!d2[r-c+N]){col[c]=d1[r+c]=d2[r-c+N]=1;rowQ[r]=c;if(rec(r+1))return true;col[c]=d1[r+c]=d2[r-c+N]=0;rowQ[r]=-1}
+      return false}
+    return rec(0)?rowQ:null}
+
+  $('board').addEventListener('click',function(e){var c=e.target.closest('.c');if(!c)return;var i=+c.dataset.i;if(q[i])delete q[i];else q[i]=1;after()});
+  $('hint').onclick=function(){if(ok())return;var s=complete();
+    if(!s){msg('지금 놓인 퀸으로는 완성할 수 없어요. 빨간 퀸이나 다른 퀸을 옮겨 보세요.',true);return}
+    for(var r=0;r<N;r++){var i=r*N+s[r];if(!q[i]){tip=i;render();msg('주황색 테두리 칸에 퀸을 놓아 보세요.');return}}};
+  $('solve').onclick=function(){
+    // 아직 찾지 못한 해가 있으면 그중 하나를 보여 줌
+    var cols=new Array(N),col=[],d1=[],d2=[],res=null,first=null;
+    (function rec(r){if(res)return;if(r===N){var k=cols.map(function(c){return c+1}).join('-');if(!first)first=cols.slice();if(!found[k])res=cols.slice();return}
+      for(var c=0;c<N&&!res;c++)if(!col[c]&&!d1[r+c]&&!d2[r-c+N]){col[c]=d1[r+c]=d2[r-c+N]=1;cols[r]=c;rec(r+1);col[c]=d1[r+c]=d2[r-c+N]=0}})(0);
+    var s=res||first;if(!s){msg(N+'×'+N+' 판에는 해가 없어요.',true);return}
+    q={};s.forEach(function(c,r){q[r*N+c]=1});after()};
+  $('clear').onclick=function(){q={};tip=-1;msg('');render()};
+  $('size').onchange=build;$('showHit').onchange=render;
+  build();
+})();
+</script>
+</body>
+</html>

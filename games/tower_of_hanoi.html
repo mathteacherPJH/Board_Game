@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>하노이의 탑</title>
+<link rel="stylesheet" href="../assets/common.css">
+<style>
+  .stage{width:min(640px,94vw);background:rgba(253,253,251,.9);border:1px solid var(--line);border-radius:16px;padding:22px 14px 0;box-shadow:0 10px 30px rgba(44,42,41,.05)}
+  .pegs{display:grid;grid-template-columns:repeat(3,1fr);height:300px;user-select:none}
+  .peg{position:relative;display:flex;flex-direction:column-reverse;align-items:center;cursor:pointer;border-radius:12px 12px 0 0;padding-bottom:0;transition:background .15s}
+  .peg:hover,.peg:focus-visible{background:rgba(27,67,50,.05);outline:none}
+  .peg.target{background:rgba(27,67,50,.08)}
+  .peg::before{content:"";position:absolute;bottom:0;left:50%;width:8px;height:88%;transform:translateX(-50%);background:var(--wood-line);border-radius:4px 4px 0 0}
+  .disk{position:relative;height:26px;border-radius:8px;margin-top:3px;box-shadow:inset 0 -3px 0 rgba(0,0,0,.12);transition:transform .15s}
+  .peg .lifted{transform:translateY(-34px)}
+  .base{height:12px;background:var(--wood-line);border-radius:4px;margin:0 -4px}
+  .labels{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;font-size:12px;font-weight:800;letter-spacing:.2em;color:var(--muted);padding:8px 0 12px}
+</style>
+</head>
+<body>
+<canvas id="bg-canvas"></canvas>
+<div class="wrap">
+  <nav class="top-navbar">
+    <a class="back-btn" href="../index.html">← BACK</a>
+    <div class="navbar-brand-text">TOWER OF HANOI</div>
+  </nav>
+  <main class="game-page">
+    <div class="game-head">
+      <div><h1>하노이의 탑</h1><p>원판을 하나씩 옮겨 왼쪽 기둥의 탑을 그대로 오른쪽 기둥으로 옮기세요.</p></div>
+      <div class="row">
+        <select class="sel" id="count" aria-label="원판 개수"><option>3</option><option selected>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select>
+        <button class="btn primary" id="reset">새로 시작</button>
+      </div>
+    </div>
+    <div class="game-grid">
+      <div class="board-box">
+        <div class="stage">
+          <div class="pegs" id="pegs"></div>
+          <div class="base"></div>
+          <div class="labels"><span>A</span><span>B</span><span>C (목표)</span></div>
+        </div>
+        <p class="msg" id="msg" aria-live="polite">옮길 원판이 있는 기둥을 누르세요.</p>
+      </div>
+      <aside>
+        <div class="panel">
+          <h2>기록</h2>
+          <div class="stats">
+            <div class="stat"><b id="moves">0</b><span>이동 횟수</span></div>
+            <div class="stat"><b id="best">15</b><span>최소 이동 횟수</span></div>
+          </div>
+          <div class="row" style="margin-top:12px">
+            <button class="btn" id="undo">되돌리기</button>
+            <button class="btn" id="auto">자동 풀이</button>
+          </div>
+        </div>
+        <div class="panel">
+          <h2>규칙과 조작</h2>
+          <ul class="rules">
+            <li>한 번에 가장 위의 원판 하나만 옮길 수 있습니다.</li>
+            <li>작은 원판 위에 큰 원판을 올릴 수 없습니다.</li>
+            <li>기둥을 눌러 원판을 들고, 놓을 기둥을 누르세요. 키보드 1·2·3으로도 할 수 있습니다.</li>
+            <li>원판이 n개일 때 최소 이동 횟수는 <b>2ⁿ − 1</b>번입니다. 왜 그런지 생각해 보세요!</li>
+          </ul>
+        </div>
+      </aside>
+    </div>
+  </main>
+</div>
+<script src="../assets/bg.js"></script>
+<script>
+(function(){
+  'use strict';
+  var $=function(id){return document.getElementById(id)};
+  var COLORS=['#84A98C','#52796F','#2D5A44','#1B4332','#B59D72','#9C6644','#7F5539','#5C3D2E'];
+  var n,pegs,held=-1,moves,hist,auto=null;
+
+  function reset(){stopAuto();n=+$('count').value;pegs=[[],[],[]];for(var d=n;d>=1;d--)pegs[0].push(d);held=-1;moves=0;hist=[];
+    $('best').textContent=Math.pow(2,n)-1;msg('옮길 원판이 있는 기둥을 누르세요.');render()}
+  function msg(t,bad){$('msg').textContent=t;$('msg').className='msg'+(bad?' bad':'')}
+  function render(){
+    var box=$('pegs');box.innerHTML='';
+    pegs.forEach(function(p,i){var el=document.createElement('div');el.className='peg'+(held>=0&&held!==i?' target':'');el.dataset.p=i;el.tabIndex=0;
+      el.setAttribute('role','button');el.setAttribute('aria-label',['A','B','C'][i]+' 기둥, 원판 '+p.length+'개');
+      p.forEach(function(d,k){var s=document.createElement('div');s.className='disk'+(held===i&&k===p.length-1?' lifted':'');
+        s.style.width=(28+d*(62/n))+'%';s.style.background=COLORS[d-1];el.appendChild(s)});
+      box.appendChild(el)});
+    $('moves').textContent=moves;$('undo').disabled=!hist.length||!!auto}
+  function move(a,b){var d=pegs[a].pop();pegs[b].push(d);moves++;hist.push([a,b])}
+  function click(i){
+    if(auto)return;
+    if(held<0){if(!pegs[i].length){msg('빈 기둥입니다.',true);return}held=i;msg(['A','B','C'][i]+' 기둥의 원판을 들었어요. 놓을 기둥을 누르세요.');render();return}
+    if(held===i){held=-1;msg('원판을 내려놓았어요.');render();return}
+    var top=pegs[i][pegs[i].length-1],d=pegs[held][pegs[held].length-1];
+    if(top&&top<d){msg('작은 원판 위에 큰 원판을 올릴 수 없어요.',true);held=-1;render();return}
+    move(held,i);held=-1;render();check()}
+  function check(){
+    if(pegs[2].length!==n){msg('');return}
+    var best=Math.pow(2,n)-1;
+    $('pegs').classList.remove('celebrate');void $('pegs').offsetWidth;$('pegs').classList.add('celebrate');
+    msg(moves===best?'완벽해요! 최소 횟수 '+best+'번 만에 옮겼습니다.':'성공! '+moves+'번 만에 옮겼습니다. 최소 횟수는 '+best+'번이에요.')}
+  function stopAuto(){if(auto){clearTimeout(auto);auto=null}}
+  function solution(k,from,to,via,out){if(!k)return;solution(k-1,from,via,to,out);out.push([from,to]);solution(k-1,via,to,from,out)}
+
+  $('pegs').addEventListener('click',function(e){var p=e.target.closest('.peg');if(p)click(+p.dataset.p)});
+  $('pegs').addEventListener('keydown',function(e){if((e.key==='Enter'||e.key===' ')&&e.target.classList.contains('peg')){e.preventDefault();click(+e.target.dataset.p)}});
+  document.addEventListener('keydown',function(e){if(e.target.tagName==='SELECT')return;if(e.key>='1'&&e.key<='3')click(+e.key-1)});
+  $('undo').onclick=function(){var h=hist.pop();if(!h||auto)return;pegs[h[0]].push(pegs[h[1]].pop());moves--;held=-1;msg('');render()};
+  $('auto').onclick=function(){
+    if(auto){stopAuto();msg('자동 풀이를 멈췄습니다.');render();$('auto').textContent='자동 풀이';return}
+    var cnt=n;reset();var seq=[];solution(cnt,0,2,1,seq);var k=0,speed=n>=7?140:n>=5?260:420;
+    $('auto').textContent='멈추기';msg('처음 상태에서 최소 횟수로 옮기는 과정을 보여 줍니다.');
+    (function go(){if(k>=seq.length){auto=null;$('auto').textContent='자동 풀이';render();check();return}
+      move(seq[k][0],seq[k][1]);k++;render();auto=setTimeout(go,speed)})();
+    render()};
+  $('reset').onclick=function(){reset();$('auto').textContent='자동 풀이'};
+  $('count').onchange=function(){reset();$('auto').textContent='자동 풀이'};
+  reset();
+})();
+</script>
+</body>
+</html>
