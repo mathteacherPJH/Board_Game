@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>기사의 여행</title>
+<link rel="stylesheet" href="../assets/common.css">
+<style>
+  .kb-wrap{position:relative;width:min(540px,92vw);aspect-ratio:1}
+  .kb{position:absolute;inset:0;display:grid;border:3px solid var(--wood-line);border-radius:6px;overflow:hidden;user-select:none}
+  .kb .c{position:relative;display:flex;align-items:center;justify-content:center;background:var(--wood-1);cursor:pointer;
+    font-weight:800;font-variant-numeric:tabular-nums;color:var(--green);font-size:clamp(11px,2.6vw,18px);min-width:0;min-height:0}
+  .kb .c.now span{font-family:"Segoe UI Symbol","Apple Symbols","Noto Sans Symbols 2","DejaVu Sans",serif}
+  .kb .c.dark{background:var(--wood-2)}
+  .kb .c.visited{color:#fff}
+  .kb .c.visited::before{content:"";position:absolute;inset:14%;border-radius:50%;background:rgba(27,67,50,.78)}
+  .kb .c.visited span{position:relative}
+  .kb .c.now::before{background:var(--green);box-shadow:0 0 0 3px #fff,0 0 0 5px var(--green)}
+  .kb .c.now span{font-size:1.5em}
+  .kb .c.can::after{content:"";position:absolute;width:26%;height:26%;border-radius:50%;background:rgba(27,67,50,.35)}
+  .kb .c.can:hover::after{background:rgba(27,67,50,.6)}
+  .kb .c.tip::after{background:#E0A526;width:34%;height:34%}
+  .kb .c.start-mark{box-shadow:inset 0 0 0 3px #E0A526}
+  svg.path{position:absolute;inset:3px;width:calc(100% - 6px);height:calc(100% - 6px);pointer-events:none}
+  .seg{display:flex;gap:6px}
+</style>
+</head>
+<body>
+<canvas id="bg-canvas"></canvas>
+<div class="wrap">
+  <nav class="top-navbar">
+    <a class="back-btn" href="../index.html">← BACK</a>
+    <div class="navbar-brand-text">KNIGHT'S TOUR</div>
+  </nav>
+  <main class="game-page">
+    <div class="game-head">
+      <div><h1>기사의 여행</h1><p>나이트(♞)를 체스 규칙대로 움직여 판의 모든 칸을 딱 한 번씩 밟아 보세요.</p></div>
+      <div class="row">
+        <select class="sel" id="size" aria-label="판 크기"><option value="5">5 × 5</option><option value="6" selected>6 × 6</option><option value="7">7 × 7</option><option value="8">8 × 8</option></select>
+        <button class="btn primary" id="reset">새로 시작</button>
+      </div>
+    </div>
+    <div class="game-grid">
+      <div class="board-box">
+        <div class="kb-wrap"><div class="kb" id="board"></div><svg class="path" id="path" preserveAspectRatio="none"></svg></div>
+        <p class="msg" id="msg" aria-live="polite">시작할 칸을 누르세요.</p>
+      </div>
+      <aside>
+        <div class="panel">
+          <h2>기록</h2>
+          <div class="stats">
+            <div class="stat"><b id="steps">0 / 36</b><span>밟은 칸</span></div>
+            <div class="stat"><b id="moves">-</b><span>지금 갈 수 있는 칸</span></div>
+          </div>
+          <div class="row" style="margin-top:12px">
+            <button class="btn" id="undo">되돌리기</button>
+            <button class="btn" id="hint">힌트</button>
+            <button class="btn" id="auto">자동 완성</button>
+          </div>
+          <div class="row" style="margin-top:10px">
+            <label style="font-size:13px;color:#5C564F"><input type="checkbox" id="showPath" checked> 이동 경로 선 보기</label>
+          </div>
+        </div>
+        <div class="panel">
+          <h2>규칙과 조작</h2>
+          <ul class="rules">
+            <li>나이트는 한 방향으로 2칸, 옆으로 1칸 움직이는 ‘L자’ 이동만 할 수 있습니다.</li>
+            <li>처음에는 원하는 칸을 눌러 출발하고, 다음부터는 점이 찍힌 칸만 누를 수 있습니다.</li>
+            <li>이미 밟은 칸에는 다시 갈 수 없습니다. 모든 칸을 채우면 성공!</li>
+            <li><b>힌트</b>는 ‘다음에 갈 곳이 가장 적은 칸으로 먼저 간다’는 <b>바른스도르프 규칙</b>으로 추천합니다.</li>
+            <li>마지막 칸에서 출발 칸으로 다시 뛸 수 있으면 <b>닫힌 여행</b>입니다.</li>
+          </ul>
+        </div>
+      </aside>
+    </div>
+  </main>
+</div>
+<script src="../assets/bg.js"></script>
+<script>
+(function(){
+  'use strict';
+  var $=function(id){return document.getElementById(id)};
+  var D=[[1,2],[2,1],[2,-1],[1,-2],[-1,-2],[-2,-1],[-2,1],[-1,2]];
+  var N,cells,path,seen,tip=-1,busy=false;
+
+  function jumps(p,N_){var n=N_||N,r=Math.floor(p/n),c=p%n,o=[];
+    for(var k=0;k<8;k++){var a=r+D[k][0],b=c+D[k][1];if(a>=0&&b>=0&&a<n&&b<n)o.push(a*n+b)}return o}
+  function free(p){return jumps(p).filter(function(q){return !seen[q]})}
+  // 바른스도르프 규칙: 다음 칸 후보가 가장 적은 곳 우선 (같으면 판 가장자리 쪽)
+  function ordered(p,vis){var o=jumps(p).filter(function(q){return !vis[q]});
+    var deg=function(q){return jumps(q).filter(function(x){return !vis[x]&&x!==q}).length};
+    var edge=function(q){var r=Math.floor(q/N),c=q%N,m=(N-1)/2;return -(Math.abs(r-m)+Math.abs(c-m))};
+    return o.map(function(q){return[q,deg(q),edge(q)]}).sort(function(a,b){return a[1]-b[1]||a[2]-b[2]}).map(function(x){return x[0]})}
+  // 지금 위치에서 끝까지 갈 수 있는 경로를 찾음 (규칙 순서로 되짚어 가며 탐색)
+  function solveFrom(pth){var vis={},left=N*N-pth.length,nodes=0,LIMIT=400000;pth.forEach(function(q){vis[q]=1});var out=pth.slice();
+    function rec(p){if(out.length===N*N)return true;if(++nodes>LIMIT)return false;
+      var o=ordered(p,vis);for(var i=0;i<o.length;i++){vis[o[i]]=1;out.push(o[i]);if(rec(o[i]))return true;out.pop();vis[o[i]]=0}return false}
+    if(!pth.length){return null}
+    return rec(pth[pth.length-1])?out:null}
+
+  function build(){
+    N=+$('size').value;path=[];seen={};tip=-1;busy=false;
+    var b=$('board');b.innerHTML='';b.style.gridTemplateColumns=b.style.gridTemplateRows='repeat('+N+',1fr)';cells=[];
+    for(var i=0;i<N*N;i++){var d=document.createElement('div');d.className='c'+(((Math.floor(i/N)+i%N)%2)?' dark':'');d.dataset.i=i;
+      d.innerHTML='<span></span>';b.appendChild(d);cells.push(d)}
+    $('path').setAttribute('viewBox','0 0 '+N+' '+N);
+    msg('시작할 칸을 누르세요.'+(N===5?' (5×5는 판의 모서리와 같은 색 칸에서 시작해야 완주할 수 있어요.)':''));render()}
+  function msg(t,bad){$('msg').textContent=t;$('msg').className='msg'+(bad?' bad':'')}
+  function render(){
+    var last=path[path.length-1],can=path.length?free(last):[];
+    cells.forEach(function(c,i){var k=path.indexOf(i);
+      c.classList.toggle('visited',k>=0);c.classList.toggle('now',i===last);
+      c.classList.toggle('can',can.indexOf(i)>=0&&!busy);c.classList.toggle('tip',i===tip);
+      c.classList.toggle('start-mark',path.length>0&&i===path[0]&&i!==last);
+      c.firstChild.textContent=k>=0?(i===last?'♞':k+1):''});
+    var svg=$('path');svg.innerHTML='';
+    if($('showPath').checked&&path.length>1){var pts=path.map(function(p){return(p%N+.5)+','+(Math.floor(p/N)+.5)}).join(' ');
+      svg.innerHTML='<polyline points="'+pts+'" fill="none" stroke="rgba(27,67,50,.55)" stroke-width="'+(0.06)+'" stroke-linejoin="round" stroke-linecap="round"/>'}
+    $('steps').textContent=path.length+' / '+N*N;$('moves').textContent=path.length?can.length:'-';
+    $('undo').disabled=!path.length||busy;$('hint').disabled=!path.length||busy||path.length===N*N;$('auto').disabled=busy||path.length===N*N}
+  function step(i){
+    if(busy)return;tip=-1;
+    if(!path.length){path.push(i);seen[i]=1;msg('좋아요! 점이 찍힌 칸으로 이동하세요.');render();return}
+    var last=path[path.length-1];
+    if(seen[i]){msg('이미 밟은 칸입니다.',true);return}
+    if(jumps(last).indexOf(i)<0){msg('나이트는 L자로만 움직일 수 있어요.',true);return}
+    path.push(i);seen[i]=1;after()}
+  function after(){
+    render();var last=path[path.length-1];
+    if(path.length===N*N){var closed=jumps(last).indexOf(path[0])>=0;
+      $('board').classList.remove('celebrate');void $('board').offsetWidth;$('board').classList.add('celebrate');
+      msg('완주! '+N*N+'칸을 모두 밟았습니다.'+(closed?' 출발 칸으로 돌아갈 수 있는 닫힌 여행이에요.':' (열린 여행)'));return}
+    if(!free(last).length)msg('더 갈 곳이 없어요. '+path.length+'칸까지 왔습니다. 되돌리기로 다른 길을 찾아보세요.',true);
+    else msg('')}
+
+  $('board').addEventListener('click',function(e){var c=e.target.closest('.c');if(c)step(+c.dataset.i)});
+  $('undo').onclick=function(){if(busy||!path.length)return;delete seen[path.pop()];tip=-1;msg(path.length?'':'시작할 칸을 누르세요.');render()};
+  $('hint').onclick=function(){if(!path.length)return;var sol=solveFrom(path);
+    if(!sol){msg('여기서는 모든 칸을 채울 수 없어요. 몇 수 되돌려 보세요.',true);return}
+    tip=sol[path.length];render();msg('주황색 점으로 가 보세요.')};
+  $('auto').onclick=function(){
+    if(!path.length){var s=N===5?0:Math.floor(Math.random()*N*N);path=[s];seen={};seen[s]=1}
+    var sol=solveFrom(path);if(!sol){msg('지금 위치에서는 완주할 수 없어요. 되돌리기나 새로 시작을 눌러 보세요.',true);render();return}
+    busy=true;tip=-1;var k=path.length,speed=N>=8?110:180;
+    (function go(){if(!busy)return;if(k>=sol.length){busy=false;after();return}path.push(sol[k]);seen[sol[k]]=1;k++;render();setTimeout(go,speed)})()};
+  $('reset').onclick=build;$('size').onchange=build;$('showPath').onchange=render;
+  build();
+})();
+</script>
+</body>
+</html>

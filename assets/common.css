@@ -1,0 +1,53 @@
+/* Board Game Lab 공통 스타일 — MATH-Program과 같은 색감(크림 배경 · 진녹색) */
+:root{
+  --bg:#FBF9F4; --bg-soft:#F4F1EA; --card:#FDFDFB; --ink:#2C2A29; --muted:#7D7569;
+  --green:#1B4332; --green-2:#2D5A44; --line:rgba(44,42,41,.12);
+  --wood-1:#EFE6D2; --wood-2:#D9C7A3; --wood-line:#B59D72;
+  --good:#1E9E5A; --bad:#C0392B; --hl:#E6EFE9; --hl-2:#CFE3D6;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:"Malgun Gothic",-apple-system,"Apple SD Gothic Neo",sans-serif;
+  min-height:100vh;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+#bg-canvas{position:fixed;inset:0;z-index:0;pointer-events:none}
+.wrap{position:relative;z-index:1}
+button{font:inherit;color:inherit;cursor:pointer}
+a{color:inherit}
+
+/* 게임 화면 상단 바: 왼쪽 BACK, 오른쪽 영어 제목 */
+.top-navbar{position:fixed;top:0;left:0;width:100%;z-index:50;display:flex;align-items:center;justify-content:space-between;
+  padding:14px 24px;background:rgba(251,249,244,.88);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-bottom:1px solid var(--line)}
+.back-btn{background:transparent;border:0;color:var(--green);font-size:11px;font-weight:bold;letter-spacing:1.5px;
+  display:flex;align-items:center;gap:6px;padding:4px 8px;text-decoration:none;transition:transform .2s,opacity .2s}
+.back-btn:hover{transform:translateX(-3px);opacity:.8}
+.navbar-brand-text{font-family:"Malgun Gothic",-apple-system,sans-serif;font-size:13px;font-weight:bold;letter-spacing:2px;color:var(--green);text-transform:uppercase}
+
+/* 게임 화면 레이아웃 */
+.game-page{max-width:1100px;margin:0 auto;padding:88px 20px 48px}
+.game-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:18px}
+.game-head h1{margin:0;font-size:26px;font-weight:700;color:var(--green);letter-spacing:-.01em}
+.game-head p{margin:4px 0 0;color:var(--muted);font-size:14px}
+.game-grid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:22px;align-items:start}
+@media (max-width:860px){.game-grid{grid-template-columns:1fr}}
+.panel{background:rgba(253,253,251,.92);border:1px solid var(--line);border-radius:14px;padding:18px;box-shadow:0 10px 30px rgba(44,42,41,.05)}
+.panel h2{margin:0 0 10px;font-size:13px;letter-spacing:.18em;color:var(--green);text-transform:uppercase}
+.panel + .panel{margin-top:14px}
+.rules{margin:0;padding-left:18px;font-size:13.5px;line-height:1.7;color:#4a4642}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.stat{background:var(--bg-soft);border-radius:10px;padding:10px 12px}
+.stat b{display:block;font-size:20px;color:var(--green);font-variant-numeric:tabular-nums}
+.stat span{font-size:11.5px;color:var(--muted);letter-spacing:.05em}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;font-size:13px;font-weight:600;transition:background .15s,border-color .15s}
+.btn:hover{border-color:var(--green)}
+.btn.primary{background:var(--green);color:#fff;border-color:var(--green)}
+.btn.primary:hover{background:var(--green-2)}
+.btn.on{background:var(--hl-2);border-color:var(--green);color:var(--green)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+select.sel{border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 10px;font:inherit;font-size:13px}
+.msg{min-height:22px;margin:12px 0 0;font-size:14px;font-weight:600;color:var(--green)}
+.msg.bad{color:var(--bad)}
+.board-box{display:flex;flex-direction:column;align-items:center}
+.celebrate{animation:pop .5s ease}
+@keyframes pop{0%{transform:scale(1)}40%{transform:scale(1.03)}100%{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
