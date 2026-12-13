@@ -64,9 +64,10 @@
           <div class="row" style="margin-top:12px">
             <button class="btn" id="undo">되돌리기</button>
             <button class="btn" id="hint">힌트</button>
-            <button class="btn" id="solve">자동 완성</button>
+            <button class="btn check" id="check">정답 확인</button>
           </div>
           <div class="row" style="margin-top:8px">
+            <button class="btn" id="solve">자동 완성</button>
             <button class="btn" id="demo">만드는 방법 보기</button>
           </div>
           <p class="how" id="how" hidden></p>
@@ -232,6 +233,15 @@
     if(r.status!=='found'){var g=val.map(function(x,i){return given[i]?x:0});r=solve(g,400000,false);from='처음 문제에서 다시';
       if(r.status!=='found')r={grid:target}}
     hist=[];val=r.grid.slice();tip=-1;sel=-1;win();msg(from+' 완성했어요. 모든 줄의 합이 '+M+'입니다.')};
+  $('check').onclick=function(){if(demoT)return;tip=-1;render();
+    var full=0,wrong=0,empty=0;lines.forEach(function(L){var r=lineSum(L);if(!r.e){full++;if(r.s!==M)wrong++}else if(r.s>=M)wrong++});
+    val.forEach(function(x){if(!x)empty++});
+    if(!empty&&!wrong){msg('정답입니다! 가로·세로·대각선 '+(2*n+2)+'줄의 합이 모두 '+M+'예요.');return}
+    if(wrong){msg('합이 '+M+'가 아닌 줄이 '+wrong+'개 있어요. 빨간 합을 확인하세요.'+(empty?' (빈칸 '+empty+'개)':''),true);return}
+    var r=solve(val,300000,false);
+    if(r.status==='found')msg('지금까지는 좋아요. 이 배치를 살려서 빈칸 '+empty+'개를 채우면 완성할 수 있어요.');
+    else if(r.status==='none')msg('아직 틀린 줄은 없지만, 지금 놓은 수로는 마방진을 완성할 수 없어요. 몇 개를 옮겨 보세요.',true);
+    else msg('아직 틀린 줄은 없어요. 빈칸 '+empty+'개를 더 채워 보세요.')};
   $('demo').onclick=runDemo;
   $('newBtn').onclick=build;$('size').onchange=build;$('level').onchange=build;
   document.addEventListener('keydown',function(e){if(e.target.tagName==='SELECT'||demoT||done)return;

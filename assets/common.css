@@ -43,6 +43,8 @@ a{color:inherit}
 .btn.primary{background:var(--green);color:#fff;border-color:var(--green)}
 .btn.primary:hover{background:var(--green-2)}
 .btn.on{background:var(--hl-2);border-color:var(--green);color:var(--green)}
+.btn.check{border-color:var(--green);color:var(--green);font-weight:700}
+.btn.check:hover{background:var(--hl-2)}
 .btn:disabled{opacity:.45;cursor:not-allowed}
 select.sel{border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 10px;font:inherit;font-size:13px}
 .msg{min-height:22px;margin:12px 0 0;font-size:14px;font-weight:600;color:var(--green)}

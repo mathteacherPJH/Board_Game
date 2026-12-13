@@ -60,7 +60,7 @@
           <div class="row" style="margin-top:12px">
             <button class="btn" id="undo">되돌리기</button>
             <button class="btn" id="hint">힌트</button>
-            <button class="btn" id="check">검사</button>
+            <button class="btn check" id="check">정답 확인</button>
             <button class="btn" id="restart">처음부터</button>
           </div>
         </div>
@@ -169,7 +169,10 @@
     if(i<0||given[i]||cur[i]===sol[i]){var e=[];for(var k=0;k<81;k++)if(cur[k]!==sol[k])e.push(k);if(!e.length)return;i=e[Math.floor(Math.random()*e.length)]}
     sel=i;setMsg((ROW[i]+1)+'행 '+(COL[i]+1)+'열은 '+sol[i]+'입니다.');var nm=noteMode;noteMode=false;put(i,sol[i]);noteMode=nm;render()};
   $('check').onclick=function(){wrongMarks={};var w=0;for(var i=0;i<81;i++)if(cur[i]&&cur[i]!==sol[i]){wrongMarks[i]=1;w++}
-    render();setMsg(w?'정답과 다른 칸이 '+w+'개 있습니다.':'지금까지 입력한 숫자는 모두 맞습니다.',w>0)};
+    var empty=0;for(var j=0;j<81;j++)if(!cur[j])empty++;render();
+    if(w)setMsg('정답과 다른 칸이 '+w+'개 있어요. 빨간 칸을 고쳐 보세요.'+(empty?' (빈칸 '+empty+'개)':''),true);
+    else if(empty)setMsg('지금까지 입력한 숫자는 모두 맞아요. 빈칸이 '+empty+'개 남았어요.');
+    else setMsg('정답입니다! 모든 칸이 맞아요.')};
   $('restart').onclick=function(){start(false)};
   $('newGame').onclick=function(){setTimeout(function(){start(true)},10)};
   start(true);

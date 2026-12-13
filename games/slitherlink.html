@@ -63,7 +63,7 @@
           <div class="row" style="margin-top:12px">
             <button class="btn" id="undo">되돌리기</button>
             <button class="btn" id="hint">힌트</button>
-            <button class="btn" id="check">확인</button>
+            <button class="btn check" id="check">정답 확인</button>
           </div>
           <div class="row" style="margin-top:8px">
             <button class="btn" id="clear">모두 지우기</button>
@@ -232,9 +232,11 @@
 
   $('undo').onclick=function(){var b=hist.pop();if(!b)return;for(var i=b.length-1;i>=0;i--)st[b[i][0]]=b[i][1];after()};
   $('clear').onclick=function(){if(done)return;var b=[];for(var e=0;e<E;e++)if(st[e]){b.push([e,st[e]]);st[e]=0}if(b.length)hist.push(b);after()};
-  $('check').onclick=function(){if(done)return;var w=0,x=0;for(var e=0;e<E;e++){if(st[e]===1&&!sol[e])w++;if(st[e]===2&&sol[e])x++}
+  $('check').onclick=function(){if(done){msg('정답입니다! 하나로 이어진 고리를 완성했어요.');return}var w=0,x=0;for(var e=0;e<E;e++){if(st[e]===1&&!sol[e])w++;if(st[e]===2&&sol[e])x++}
     showWrong=true;tipE=-1;render();
-    if(!w&&!x)msg('지금까지 그은 선과 × 표시는 모두 맞아요. 계속해 보세요!');else msg('틀린 선 '+w+'개(빨간색), 잘못 놓은 × '+x+'개가 있어요.',true)};
+    var left=0;for(var e2=0;e2<E;e2++)if(sol[e2]&&st[e2]!==1)left++;
+    if(!w&&!x)msg('지금까지 그은 선과 × 표시는 모두 맞아요. 앞으로 선 '+left+'개를 더 그으면 완성이에요.');
+    else msg('틀린 선 '+w+'개(빨간색), 잘못 놓은 × '+x+'개가 있어요.',true)};
   $('hint').onclick=function(){if(done)return;showWrong=false;
     for(var e=0;e<E;e++)if(st[e]===1&&!sol[e]){tipE=-1;showWrong=true;render();msg('빨간 선은 정답에 없는 선이에요.',true);return}
     for(var e2=0;e2<E;e2++)if(st[e2]===2&&sol[e2]){tipE=e2;render();msg('주황색 × 자리에는 사실 선이 들어가요.',true);return}

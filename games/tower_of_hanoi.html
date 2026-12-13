@@ -52,6 +52,7 @@
           <div class="row" style="margin-top:12px">
             <button class="btn" id="undo">되돌리기</button>
             <button class="btn" id="auto">자동 풀이</button>
+            <button class="btn check" id="check">정답 확인</button>
           </div>
         </div>
         <div class="panel">
@@ -113,6 +114,15 @@
     (function go(){if(k>=seq.length){auto=null;$('auto').textContent='자동 풀이';render();check();return}
       move(seq[k][0],seq[k][1]);k++;render();auto=setTimeout(go,speed)})();
     render()};
+  // 현재 상태에서 모든 원판을 C로 옮기는 최소 횟수
+  function remain(){var pos=[];pegs.forEach(function(p,i){p.forEach(function(d){pos[d]=i})});
+    var t=2,r=0;for(var k=n;k>=1;k--){if(pos[k]!==t){r+=Math.pow(2,k-1);t=3-pos[k]-t}}return r}
+  $('check').onclick=function(){if(auto)return;held=-1;render();var best=Math.pow(2,n)-1,r=remain();
+    if(!r){msg(moves===best?'정답입니다! 최소 횟수 '+best+'번 만에 옮겼어요.':'정답입니다! 모두 C로 옮겼어요. '+moves+'번 걸렸고 최소 횟수는 '+best+'번이에요.');return}
+    var onC=0;for(var k=0;k<pegs[2].length&&pegs[2][k]===n-k;k++)onC++;
+    var tail=' C 기둥 아래부터 제자리에 놓인 원판 '+onC+'개.';
+    if(moves+r===best)msg('아직 완성 전이에요. 지금까지 최소 경로대로 잘 가고 있어요! 앞으로 최소 '+r+'번 더 움직이면 됩니다.'+tail);
+    else msg('아직 완성 전이에요. 앞으로 최소 '+r+'번 더 움직여야 해요. (처음부터 최소 경로였다면 총 '+best+'번)'+tail,true)};
   $('reset').onclick=function(){reset();$('auto').textContent='자동 풀이'};
   $('count').onchange=function(){reset();$('auto').textContent='자동 풀이'};
   reset();
