@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>넘버 체인</title>
+<link rel="stylesheet" href="../assets/common.css">
+<style>
+  .ncw{position:relative;width:min(540px,92vw);aspect-ratio:1;user-select:none}
+  .nc{display:grid;width:100%;height:100%;border:2.5px solid var(--green);border-radius:8px;overflow:hidden;background:#fff}
+  .nc .c{position:relative;display:flex;align-items:center;justify-content:center;border-right:1px solid #d8d3c7;border-bottom:1px solid #d8d3c7;
+    font-weight:700;color:#3b6ea5;cursor:pointer;font-variant-numeric:tabular-nums;min-width:0;min-height:0;transition:background .12s}
+  .nc .c.rEnd{border-right:0}.nc .c.bEnd{border-bottom:0}
+  .nc .c span{position:relative;z-index:2}
+  .nc .c.given{color:var(--ink);font-weight:800;background:#F6F2E8}
+  .nc .c.end{background:#E3EEE6}
+  .nc .c.can::after{content:"";position:absolute;width:18%;height:18%;border-radius:50%;background:rgba(27,67,50,.28)}
+  .nc .c.head{background:#B9D4C3}
+  .nc .c.sel{box-shadow:inset 0 0 0 3px var(--green)}
+  .nc .c.bad span{color:var(--bad)}
+  .nc .c.wrong{background:#F6D5D0}
+  .nc .c.tip{box-shadow:inset 0 0 0 3px #E0A526}
+  .nc .c:hover{filter:brightness(.97)}
+  .ncw svg{position:absolute;inset:2.5px;width:calc(100% - 5px);height:calc(100% - 5px);pointer-events:none;z-index:1}
+  .next{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:14px;color:#4a4642}
+  .next b{display:inline-flex;min-width:44px;height:34px;align-items:center;justify-content:center;border-radius:8px;background:var(--green);color:#fff;font-size:17px;padding:0 8px}
+</style>
+</head>
+<body>
+<canvas id="bg-canvas"></canvas>
+<div class="wrap">
+  <nav class="top-navbar">
+    <a class="back-btn" href="../index.html">← BACK</a>
+    <div class="navbar-brand-text">NUMBER CHAIN</div>
+  </nav>
+  <main class="game-page">
+    <div class="game-head">
+      <div><h1>넘버 체인</h1><p>1부터 마지막 수까지, 가로·세로·대각선으로 이웃한 칸을 따라 한붓그리기처럼 이어지도록 빈칸을 채우세요.</p></div>
+      <div class="row">
+        <select class="sel" id="size" aria-label="판 크기"><option value="4">4 × 4</option><option value="5">5 × 5</option><option value="6" selected>6 × 6</option><option value="7">7 × 7</option><option value="8">8 × 8</option></select>
+        <select class="sel" id="level" aria-label="난이도"><option value="easy">쉬움</option><option value="mid" selected>보통</option><option value="hard">어려움</option></select>
+        <button class="btn primary" id="newBtn">새 문제</button>
+      </div>
+    </div>
+    <div class="game-grid">
+      <div class="board-box">
+        <div class="ncw"><div class="nc" id="board"></div><svg id="lines" preserveAspectRatio="none"></svg></div>
+        <div class="next" id="nextBox"></div>
+        <p class="msg" id="msg" aria-live="polite"></p>
+      </div>
+      <aside>
+        <div class="panel">
+          <h2>기록</h2>
+          <div class="stats">
+            <div class="stat"><b id="filled">0 / 36</b><span>채운 칸</span></div>
+            <div class="stat"><b id="time">00:00</b><span>시간</span></div>
+          </div>
+          <div class="row" style="margin-top:12px">
+            <button class="btn" id="undo">되돌리기</button>
+            <button class="btn" id="hint">힌트</button>
+            <button class="btn check" id="check">정답 확인</button>
+          </div>
+          <div class="row" style="margin-top:8px">
+            <button class="btn" id="erase">지우기</button>
+            <button class="btn" id="clear">모두 지우기</button>
+            <button class="btn" id="solve">정답 보기</button>
+          </div>
+          <div class="row" style="margin-top:10px">
+            <label style="font-size:13px;color:#5C564F"><input type="checkbox" id="showLine" checked> 이어진 수를 선으로 보기</label>
+          </div>
+        </div>
+        <div class="panel">
+          <h2>규칙과 조작</h2>
+          <ul class="rules">
+            <li>1부터 n²까지의 수가 한 번씩 들어갑니다. 1과 마지막 수는 처음부터 주어져요.</li>
+            <li>연속한 두 수(예: 7과 8)는 반드시 <b>가로·세로·대각선으로 붙어 있는 칸</b>에 있어야 합니다.</li>
+            <li><b>숫자 칸을 누른 뒤 이웃한 빈칸을 누르면</b> 다음 수가 들어갑니다. 계속 누르면 한붓그리기처럼 이어져요. 점이 찍힌 칸이 갈 수 있는 칸입니다.</li>
+            <li>빈칸을 고르고 키보드로 숫자를 직접 쓸 수도 있어요. Backspace나 오른쪽 클릭으로 지웁니다.</li>
+            <li>앞뒤 수와 이어질 수 없는 수는 빨간색으로 표시됩니다.</li>
+          </ul>
+        </div>
+      </aside>
+    </div>
+  </main>
+</div>
+<script src="../assets/bg.js"></script>
+<script>
+(function(){
+  'use strict';
+  var $=function(id){return document.getElementById(id)};
+  var KEEP={easy:.42,mid:.3,hard:0};
+  var n,N2,NB,sol,given,val,cells,cur=0,sel=-1,tip=-1,hist,done=false,t0=0,tick=null,typed='',typedT=null,wrongMarks={};
+
+  function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=a[i];a[i]=a[j];a[j]=t}return a}
+  function msg(t,bad){$('msg').textContent=t;$('msg').className='msg'+(bad?' bad':'')}
+  function fmt(s){return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
+  function R(i){return Math.floor(i/n)}function C(i){return i%n}
+  function cheb(a,b){return Math.max(Math.abs(R(a)-R(b)),Math.abs(C(a)-C(b)))}
+  function adj(a,b){return a!==b&&cheb(a,b)===1}
+  function josa(x,a,b){return x+('013678'.indexOf(String(x).slice(-1))>=0?a:b)}
+
+  function topo(){N2=n*n;NB=[];for(var i=0;i<N2;i++){var L=[];for(var dr=-1;dr<=1;dr++)for(var dc=-1;dc<=1;dc++){if(!dr&&!dc)continue;
+    var r=R(i)+dr,c=C(i)+dc;if(r>=0&&c>=0&&r<n&&c<n)L.push(r*n+c)}NB.push(L)}}
+
+  // 모든 칸을 한 번씩 지나는 경로(왕의 이동) 무작위로 만들기
+  function makePath(){
+    for(var t=0;t<300;t++){var used=new Uint8Array(N2),start=Math.floor(Math.random()*N2),path=[start],nodes=0;used[start]=1;
+      var ok=(function rec(){if(path.length===N2)return true;if(++nodes>30000)return false;var p=path[path.length-1];
+        var cand=NB[p].filter(function(q){return !used[q]}).map(function(q){var d=0;NB[q].forEach(function(x){if(!used[x])d++});return[q,d+Math.random()*1.6]}).sort(function(a,b){return a[1]-b[1]});
+        for(var k=0;k<cand.length;k++){var q=cand[k][0];used[q]=1;path.push(q);if(rec())return true;path.pop();used[q]=0}return false})();
+      if(ok)return path}
+    return null}
+
+  // 풀이 개수 세기 (2개면 멈춤). clue[cell]=수 또는 0
+  function countSolutions(clue,maxNodes){
+    var gpos=new Int16Array(N2+2).fill(-1),used=new Uint8Array(N2),nextG=new Int16Array(N2+2),nodes=0,cnt=0,found=null,place=new Int16Array(N2+1);
+    for(var i=0;i<N2;i++)if(clue[i]){if(gpos[clue[i]]>=0)return{count:0};gpos[clue[i]]=i;used[i]=1}
+    if(gpos[1]<0||gpos[N2]<0)return{count:-1};
+    var g=N2;for(var k=N2;k>=1;k--){if(gpos[k]>=0)g=k;nextG[k]=g}
+    for(var a=1;a<=N2;a++)if(gpos[a]>=0){var b=nextG[a+1>N2?N2:a+1];if(a<N2&&cheb(gpos[a],gpos[b])>b-a)return{count:0}}
+    function rec(k,cell){if(cnt>=2)return;if(++nodes>maxNodes)throw 'limit';place[k]=cell;
+      if(k===N2){cnt++;if(!found)found=Array.from(place);return}
+      var nx=k+1;if(gpos[nx]>=0){if(adj(cell,gpos[nx]))rec(nx,gpos[nx]);return}
+      var gg=nextG[nx],L=NB[cell];
+      for(var j=0;j<L.length;j++){var q=L[j];if(used[q]||cheb(q,gpos[gg])>gg-nx)continue;
+        // 막다른 칸 검사: q를 쓰면 이웃 빈칸 중 갈 곳이 없어지는 칸이 생기는지
+        // 막다른 칸 검사: 아직 빈 칸 e는 앞뒤로 이어질 칸이 2개 필요함 (빈칸, 지금 칸 q, 아직 지나지 않은 주어진 수 칸)
+        used[q]=1;var dead=false;
+        for(var m=0;m<NB[q].length&&!dead;m++){var e=NB[q][m];if(used[e])continue;var pot=0;
+          for(var z=0;z<NB[e].length;z++){var w=NB[e][z];if(!used[w]||w===q||clue[w]>nx)pot++}
+          if(pot<2)dead=true}
+        if(!dead)rec(nx,q);used[q]=0;if(cnt>=2)return}}
+    try{rec(1,gpos[1])}catch(e){if(e==='limit')return{count:-1};throw e}
+    var res=null;if(found){res=new Array(N2);for(var v=1;v<=N2;v++)res[found[v]]=v}
+    return{count:cnt,sol:res}}
+
+  function generate(){
+    for(var t=0;t<20;t++){var path=makePath();if(!path)continue;
+      var s=new Array(N2);path.forEach(function(c,k){s[c]=k+1});
+      var clue=s.slice(),keep=Math.max(2,Math.round(N2*KEEP[$('level').value])),shown=N2;
+      var order=shuffle(Array.from({length:N2},function(_,i){return i}).filter(function(i){return s[i]!==1&&s[i]!==N2}));
+      for(var o=0;o<order.length&&shown>keep;o++){var i=order[o],v=clue[i];clue[i]=0;
+        var r=countSolutions(clue,n>=7?60000:30000);if(r.count===1)shown--;else clue[i]=v}
+      return{sol:s,clue:clue}}
+    return null}
+
+  function posMap(){var p={};for(var i=0;i<N2;i++)if(val[i])p[val[i]]=i;return p}
+  function render(){var p=posMap(),filled=0,headPos=cur?p[cur]:undefined,nextFree=cur&&cur<N2&&p[cur+1]===undefined;
+    for(var i=0;i<N2;i++){var d=cells[i],v=val[i];if(v)filled++;
+      var bad=false;if(v){if(p[v-1]!==undefined&&!adj(i,p[v-1]))bad=true;if(p[v+1]!==undefined&&!adj(i,p[v+1]))bad=true}
+      d.firstChild.textContent=v||'';
+      d.classList.toggle('given',given[i]);d.classList.toggle('end',given[i]&&(v===1||v===N2));
+      d.classList.toggle('head',headPos===i);d.classList.toggle('sel',i===sel&&headPos!==i);
+      d.classList.toggle('can',!v&&!done&&nextFree&&headPos!==undefined&&adj(i,headPos));
+      d.classList.toggle('bad',bad);d.classList.toggle('wrong',!!wrongMarks[i]);d.classList.toggle('tip',i===tip);
+      d.setAttribute('aria-label',(R(i)+1)+'행 '+(C(i)+1)+'열 '+(v||'빈 칸'))}
+    var svg=$('lines');svg.innerHTML='';
+    if($('showLine').checked){var h='';for(var k=1;k<N2;k++){var a=p[k],b=p[k+1];if(a!==undefined&&b!==undefined&&adj(a,b))
+      h+='<line x1="'+(C(a)+.5)+'" y1="'+(R(a)+.5)+'" x2="'+(C(b)+.5)+'" y2="'+(R(b)+.5)+'"/>'}
+      svg.innerHTML='<g stroke="rgba(27,67,50,.28)" stroke-width="'+(0.16)+'" stroke-linecap="round">'+h+'</g>'}
+    $('filled').textContent=filled+' / '+N2;$('undo').disabled=!hist.length||done;
+    var nb=$('nextBox');
+    if(done)nb.innerHTML='';
+    else if(cur&&cur<N2){nb.innerHTML=p[cur+1]===undefined?'다음에 놓을 수 <b>'+(cur+1)+'</b> <span>'+cur+'에 이웃한 칸(점)을 누르세요</span>':'<span>'+(cur+1)+'은(는) 이미 판에 있어요. 다른 숫자 칸을 눌러 이어 가세요.</span>'}
+    else nb.innerHTML='<span>숫자 칸을 누르면 그 수 다음부터 이어서 놓을 수 있어요.</span>';
+    return filled}
+
+  function setVal(i,v){if(given[i]||done)return false;var p=posMap(),j=v?p[v]:undefined;
+    if(j!==undefined&&given[j]){msg(josa(v,'은','는')+' 처음부터 주어진 수라 다른 칸에 쓸 수 없어요.',true);return false}
+    var step=[[i,val[i]]];if(j!==undefined&&j!==i){step.push([j,val[j]]);val[j]=0}
+    val[i]=v;hist.push({cells:step,cur:cur});wrongMarks={};tip=-1;return true}
+  function advance(){var p=posMap();while(cur&&cur<N2&&p[cur+1]!==undefined&&adj(p[cur],p[cur+1]))cur++}
+  function after(){var f=render();
+    if(f===N2){for(var i=0;i<N2;i++)if(val[i]!==sol[i]){msg('모든 칸을 채웠지만 이어지지 않는 곳이 있어요. 빨간 수를 확인하세요.',true);return}
+      done=true;clearInterval(tick);cur=0;render();var b=$('board');b.classList.remove('celebrate');void b.offsetWidth;b.classList.add('celebrate');
+      msg('완성했습니다! 1부터 '+N2+'까지 한 줄로 이어졌어요. 걸린 시간 '+fmt(Math.floor((Date.now()-t0)/1000)))}}
+
+  function clickCell(i){if(done)return;typed='';
+    if(val[i]){cur=val[i];sel=i;tip=-1;msg('');render();return}
+    var p=posMap();sel=i;
+    if(cur&&cur<N2&&p[cur+1]===undefined&&adj(i,p[cur])){if(setVal(i,cur+1)){cur++;advance();msg('');after()}return}
+    if(cur&&cur<N2&&p[cur+1]===undefined)msg('가로·세로·대각선으로 '+cur+'에 붙은 칸에만 이어 놓을 수 있어요. 이 칸에 직접 쓰려면 키보드로 숫자를 입력하세요.',true);
+    render()}
+  function typeVal(v){if(sel<0||given[sel]||done)return;if(v<1||v>N2){msg('1부터 '+N2+'까지의 수만 쓸 수 있어요.',true);return}
+    if(setVal(sel,v)){cur=v;advance();msg('');after()}}
+
+  $('board').addEventListener('click',function(e){var c=e.target.closest('.c');if(c)clickCell(+c.dataset.i)});
+  $('board').addEventListener('contextmenu',function(e){var c=e.target.closest('.c');if(!c)return;e.preventDefault();var i=+c.dataset.i;
+    if(val[i]&&!given[i]){var v=val[i];if(setVal(i,0)){if(cur>=v)cur=v-1;sel=i;after()}}});
+  document.addEventListener('keydown',function(e){if(e.target.tagName==='SELECT'||done)return;var k=e.key;
+    if(/^[0-9]$/.test(k)&&sel>=0&&!given[sel]){e.preventDefault();clearTimeout(typedT);typed+=k;var v=+typed;if(!v){typed='';return}
+      if(v>N2){typed=k;v=+k;if(!v){typed='';return}}
+      if(v*10>N2){typed='';typeVal(v)}else typedT=setTimeout(function(){var t=+typed;typed='';if(t)typeVal(t)},650);return}
+    if((k==='Backspace'||k==='Delete')&&sel>=0&&val[sel]&&!given[sel]){e.preventDefault();var old=val[sel];if(setVal(sel,0)){if(cur>=old)cur=old-1;after()}return}
+    var mv={ArrowUp:-n,ArrowDown:n,ArrowLeft:-1,ArrowRight:1}[k];
+    if(mv!==undefined){e.preventDefault();if(sel<0)sel=0;else{var nx=sel+mv;if(nx>=0&&nx<N2&&!(Math.abs(mv)===1&&R(nx)!==R(sel)))sel=nx}render()}});
+  $('undo').onclick=function(){var h=hist.pop();if(!h)return;for(var k=h.cells.length-1;k>=0;k--)val[h.cells[k][0]]=h.cells[k][1];cur=h.cur;wrongMarks={};tip=-1;msg('');render()};
+  $('erase').onclick=function(){if(sel<0||!val[sel]||given[sel]){msg('지울 수(직접 쓴 수)가 있는 칸을 먼저 고르세요.',true);return}var v=val[sel];if(setVal(sel,0)){if(cur>=v)cur=v-1;after()}};
+  $('clear').onclick=function(){if(done)return;var step=[];for(var i=0;i<N2;i++)if(val[i]&&!given[i]){step.push([i,val[i]]);val[i]=0}
+    if(step.length)hist.push({cells:step,cur:cur});cur=0;wrongMarks={};tip=-1;msg('');render()};
+  $('hint').onclick=function(){if(done)return;wrongMarks={};
+    for(var i=0;i<N2;i++)if(val[i]&&val[i]!==sol[i]){wrongMarks[i]=1;tip=-1;render();msg('빨간 바탕 칸의 수가 정답과 달라요. 먼저 고쳐 보세요.',true);return}
+    var p=posMap(),target=0;
+    if(cur&&cur<N2&&p[cur+1]===undefined)target=cur+1;
+    else for(var v=2;v<=N2;v++)if(p[v]===undefined&&p[v-1]!==undefined){target=v;break}
+    if(!target)for(var v2=1;v2<=N2;v2++)if(p[v2]===undefined){target=v2;break}
+    if(!target)return;var c=sol.indexOf(target);tip=c;sel=c;if(p[target-1]!==undefined)cur=target-1;render();
+    msg(josa(target,'은','는')+' 주황색 테두리 칸에 들어가요.')};
+  $('check').onclick=function(){wrongMarks={};tip=-1;var w=0,empty=0;
+    for(var i=0;i<N2;i++){if(!val[i])empty++;else if(val[i]!==sol[i]){wrongMarks[i]=1;w++}}render();
+    if(!w&&!empty){msg('정답입니다! 1부터 '+N2+'까지 한 줄로 이어졌어요.');return}
+    if(w)msg('정답과 다른 칸이 '+w+'개 있어요(빨간 바탕).'+(empty?' 빈칸은 '+empty+'개예요.':''),true);
+    else msg('지금까지 쓴 수는 모두 맞아요. 빈칸이 '+empty+'개 남았어요.')};
+  $('solve').onclick=function(){if(done)return;var step=[];for(var i=0;i<N2;i++)if(val[i]!==sol[i]){step.push([i,val[i]]);val[i]=sol[i]}
+    hist.push({cells:step,cur:cur});wrongMarks={};tip=-1;cur=0;after();msg('정답을 보여 드렸어요. [새 문제]로 다시 도전해 보세요.')};
+  $('showLine').onchange=render;
+
+  function build(){n=+$('size').value;topo();msg('문제를 만드는 중…');$('nextBox').innerHTML='';
+    setTimeout(function(){var g=generate();if(!g){msg('문제를 만들지 못했어요. 다시 눌러 주세요.',true);return}
+      sol=g.sol;val=g.clue.slice();given=val.map(function(v){return v>0});hist=[];cur=0;sel=-1;tip=-1;done=false;wrongMarks={};
+      var b=$('board');b.innerHTML='';b.style.gridTemplateColumns=b.style.gridTemplateRows='repeat('+n+',1fr)';cells=[];
+      for(var i=0;i<N2;i++){var d=document.createElement('div');d.className='c'+(C(i)===n-1?' rEnd':'')+(R(i)===n-1?' bEnd':'');d.dataset.i=i;
+        d.style.fontSize='calc(min(540px,92vw) / '+n+' * '+(N2>=50?.36:.42)+')';d.innerHTML='<span></span>';d.setAttribute('role','button');b.appendChild(d);cells.push(d)}
+      $('lines').setAttribute('viewBox','0 0 '+n+' '+n);
+      clearInterval(tick);t0=Date.now();$('time').textContent='00:00';tick=setInterval(function(){if(!done)$('time').textContent=fmt(Math.floor((Date.now()-t0)/1000))},500);
+      msg('');render()},20)}
+  $('newBtn').onclick=build;$('size').onchange=build;$('level').onchange=build;
+  window.__nc={get sol(){return sol},get val(){return val},get n(){return n}};
+  build();
+})();
+</script>
+</body>
+</html>
