@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>마방진</title>
+<link rel="stylesheet" href="../assets/common.css">
+<style>
+  .msq{display:grid;gap:6px;width:min(500px,92vw);user-select:none;--fs:40px}
+  .msq .c{aspect-ratio:1;display:flex;align-items:center;justify-content:center;background:#fff;border:1.5px solid #d8d3c7;border-radius:10px;
+    font-size:var(--fs);font-weight:700;color:#3b6ea5;cursor:pointer;font-variant-numeric:tabular-nums;transition:background .15s,border-color .15s;min-width:0}
+  .msq .c:hover{border-color:var(--green)}
+  .msq .c.given{color:var(--ink);font-weight:800;background:#F6F2E8;cursor:default}
+  .msq .c.line{background:#EAF3ED}
+  .msq .c.sel{background:#B9D4C3;border-color:var(--green)}
+  .msq .c.tip{box-shadow:inset 0 0 0 3px #E0A526}
+  .msq .c.diag{background:#F2E3BC}
+  .msq .c.pop{animation:pop .35s ease}
+  .msq .s{display:flex;align-items:center;justify-content:center;border-radius:8px;font-size:13px;font-weight:700;color:var(--muted);background:var(--bg-soft);min-height:30px;font-variant-numeric:tabular-nums;min-width:0}
+  .msq .s.ok{background:#CFE5D6;color:var(--green)}
+  .msq .s.over{background:#F6D5D0;color:var(--bad)}
+  .msq .s.hl{outline:2px solid var(--green);outline-offset:-2px}
+  .msq .s.blank{background:none}
+  .tray{display:grid;grid-template-columns:repeat(auto-fill,minmax(46px,1fr));gap:6px;margin-top:14px;width:min(500px,92vw)}
+  .tray button{border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px 0;font-size:18px;font-weight:700;color:var(--green);font-variant-numeric:tabular-nums}
+  .tray button:hover{border-color:var(--green)}
+  .tray button.done{opacity:.3}
+  .tray button.wide{font-size:13px;grid-column:span 2}
+  .how{margin:10px 0 0;padding:10px 12px;border-radius:10px;background:var(--bg-soft);font-size:13px;line-height:1.65;color:#4a4642}
+  .how b{color:var(--green)}
+</style>
+</head>
+<body>
+<canvas id="bg-canvas"></canvas>
+<div class="wrap">
+  <nav class="top-navbar">
+    <a class="back-btn" href="../index.html">← BACK</a>
+    <div class="navbar-brand-text">MAGIC SQUARE</div>
+  </nav>
+  <main class="game-page">
+    <div class="game-head">
+      <div><h1>마방진</h1><p>가로·세로·대각선에 놓인 수의 합이 모두 같아지도록 1부터 n²까지 한 번씩 채워 보세요.</p></div>
+      <div class="row">
+        <select class="sel" id="size" aria-label="판 크기"><option value="3" selected>3 × 3</option><option value="4">4 × 4</option><option value="5">5 × 5</option></select>
+        <select class="sel" id="level" aria-label="난이도"><option value="easy">쉬움</option><option value="mid" selected>보통</option><option value="free">빈 판에서 도전</option></select>
+        <button class="btn primary" id="newBtn">새 문제</button>
+      </div>
+    </div>
+    <div class="game-grid">
+      <div class="board-box">
+        <div class="msq" id="board"></div>
+        <div class="tray" id="tray"></div>
+        <p class="msg" id="msg" aria-live="polite"></p>
+      </div>
+      <aside>
+        <div class="panel">
+          <h2>기록</h2>
+          <div class="stats">
+            <div class="stat"><b id="magic">15</b><span>맞춰야 할 합</span></div>
+            <div class="stat"><b id="filled">0 / 9</b><span>채운 칸</span></div>
+            <div class="stat"><b id="lines">0 / 8</b><span>맞은 줄</span></div>
+            <div class="stat"><b id="time">00:00</b><span>시간</span></div>
+          </div>
+          <div class="row" style="margin-top:12px">
+            <button class="btn" id="undo">되돌리기</button>
+            <button class="btn" id="hint">힌트</button>
+            <button class="btn" id="solve">자동 완성</button>
+          </div>
+          <div class="row" style="margin-top:8px">
+            <button class="btn" id="demo">만드는 방법 보기</button>
+          </div>
+          <p class="how" id="how" hidden></p>
+        </div>
+        <div class="panel">
+          <h2>규칙과 조작</h2>
+          <ul class="rules">
+            <li>n×n 마방진에는 1부터 n²까지의 수가 한 번씩 들어갑니다.</li>
+            <li>가로줄, 세로줄, 두 대각선의 합이 모두 <b>n(n²+1)÷2</b>가 되면 완성! (3×3은 15, 4×4는 34, 5×5는 65)</li>
+            <li>칸을 고른 뒤 아래 숫자를 누르세요. 키보드 숫자·방향키·Backspace도 됩니다.</li>
+            <li>판 둘레의 작은 칸은 각 줄의 현재 합입니다. 맞으면 초록, 넘치면 빨강으로 바뀝니다. 오른쪽 위는 ↗ 대각선, 오른쪽 아래는 ↘ 대각선의 합이에요.</li>
+            <li>이미 쓴 수를 다른 칸에 넣으면 그 수가 옮겨 갑니다.</li>
+            <li><b>만드는 방법 보기</b>는 홀수 판은 시암 방법, 4×4는 대각선 바꾸기 방법으로 마방진을 만드는 과정을 보여 줍니다.</li>
+          </ul>
+        </div>
+      </aside>
+    </div>
+  </main>
+</div>
+<script src="../assets/bg.js"></script>
+<script>
+(function(){
+  'use strict';
+  var $=function(id){return document.getElementById(id)};
+  var n,N2,M,val,given,sel=-1,tip=-1,hist,lines,cellLines,cells,sums,trayBtns,target;
+  var t0=0,tick=null,done=false,demoT=null,typed='',typedT=null;
+  var GIVENS={3:{easy:4,mid:2,free:0},4:{easy:9,mid:6,free:0},5:{easy:15,mid:10,free:0}};
+
+  function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=a[i];a[i]=a[j];a[j]=t}return a}
+  function msg(t,bad){$('msg').textContent=t;$('msg').className='msg'+(bad?' bad':'')}
+  function fmt(s){return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
+
+  function makeLines(){lines=[];cellLines=[];var r,c;
+    for(r=0;r<n;r++){var L=[];for(c=0;c<n;c++)L.push(r*n+c);lines.push(L)}
+    for(c=0;c<n;c++){var L2=[];for(r=0;r<n;r++)L2.push(r*n+c);lines.push(L2)}
+    var d1=[],d2=[];for(r=0;r<n;r++){d1.push(r*n+r);d2.push(r*n+n-1-r)}lines.push(d1,d2);
+    for(var i=0;i<N2;i++)cellLines.push([]);
+    lines.forEach(function(L,k){L.forEach(function(i){cellLines[i].push(k)})})}
+
+  // 제약을 이용한 백트래킹: 빈 칸이 가장 적은 줄부터 채우고, 남은 한 칸은 값이 정해짐
+  function solve(start,limit,rand){
+    var v=start.slice(),used=new Array(N2+1).fill(false),nodes=0;
+    for(var i=0;i<N2;i++)if(v[i]){if(used[v[i]])return{status:'none'};used[v[i]]=true}
+    function lineOK(L){var s=0,e=0;for(var k=0;k<L.length;k++){var x=v[L[k]];if(x)s+=x;else e++}
+      if(!e)return s===M;var need=M-s;if(need<=0)return false;
+      var lo=0,hi=0,cnt=0;for(var a=1;a<=N2&&cnt<e;a++)if(!used[a]){lo+=a;cnt++}
+      cnt=0;for(var b=N2;b>=1&&cnt<e;b--)if(!used[b]){hi+=b;cnt++}
+      return need>=lo&&need<=hi}
+    for(var k=0;k<lines.length;k++)if(!lineOK(lines[k]))return{status:'none'};
+    function rec(){if(++nodes>limit)throw 'limit';
+      var best=-1,bestE=99,bestS=0;
+      for(var k=0;k<lines.length;k++){var s=0,e=0,L=lines[k];for(var q=0;q<L.length;q++){if(v[L[q]])s+=v[L[q]];else e++}
+        if(e&&e<bestE){bestE=e;best=k;bestS=s}}
+      if(best<0)return true;
+      var L=lines[best],cell=-1;for(var q2=0;q2<L.length;q2++)if(!v[L[q2]]){cell=L[q2];break}
+      var cands=[];
+      if(bestE===1){var f=M-bestS;if(f>=1&&f<=N2&&!used[f])cands=[f]}
+      else{for(var a=1;a<=N2;a++)if(!used[a])cands.push(a);if(rand)shuffle(cands)}
+      for(var ci=0;ci<cands.length;ci++){var x=cands[ci];v[cell]=x;used[x]=true;
+        var ok=true,CL=cellLines[cell];for(var m=0;m<CL.length&&ok;m++)ok=lineOK(lines[CL[m]]);
+        if(ok&&rec())return true;v[cell]=0;used[x]=false}
+      return false}
+    try{return rec()?{status:'found',grid:v}:{status:'none'}}catch(e){if(e==='limit')return{status:'limit'};throw e}}
+
+  // 홀수: 시암 방법
+  function siamese(){var g=new Array(N2).fill(0),steps=[],r=0,c=(n-1)/2;
+    for(var k=1;k<=N2;k++){g[r*n+c]=k;steps.push([r*n+c,k]);var nr=(r-1+n)%n,nc=(c+1)%n;if(g[nr*n+nc]){nr=(r+1)%n;nc=c}r=nr;c=nc}
+    return{grid:g,steps:steps}}
+  // 대칭(회전·뒤집기)과 보수(n²+1−x), 중심 대칭인 행·열 동시 치환으로 다양하게 섞기
+  function transform(g){var out=g.slice(),i,r,c;
+    var p=[],half=Math.floor(n/2),idx=shuffle(Array.from({length:half},function(_,k){return k}));
+    for(i=0;i<n;i++)p[i]=i;for(i=0;i<half;i++){var sw=Math.random()<.5;var a=idx[i];p[i]=sw?n-1-a:a;p[n-1-i]=n-1-p[i]}
+    var t=new Array(N2);for(r=0;r<n;r++)for(c=0;c<n;c++)t[p[r]*n+p[c]]=out[r*n+c];out=t;
+    var rot=Math.floor(Math.random()*4),flip=Math.random()<.5;
+    for(var k=0;k<rot;k++){t=new Array(N2);for(r=0;r<n;r++)for(c=0;c<n;c++)t[c*n+(n-1-r)]=out[r*n+c];out=t}
+    if(flip){t=new Array(N2);for(r=0;r<n;r++)for(c=0;c<n;c++)t[r*n+(n-1-c)]=out[r*n+c];out=t}
+    if(Math.random()<.5)out=out.map(function(x){return N2+1-x});
+    return out}
+  function generate(){var res=solve(new Array(N2).fill(0),n===5?60000:200000,true);
+    if(res.status==='found')return transform(res.grid);
+    return transform(siamese().grid)}
+
+  function build(){stopDemo();n=+$('size').value;N2=n*n;M=n*(n*n+1)/2;makeLines();
+    target=generate();val=new Array(N2).fill(0);given=new Array(N2).fill(false);
+    var k=GIVENS[n][$('level').value];shuffle(Array.from({length:N2},function(_,i){return i})).slice(0,k).forEach(function(i){val[i]=target[i];given[i]=true});
+    hist=[];sel=val.indexOf(0);tip=-1;done=false;typed='';$('how').hidden=true;
+    var b=$('board');b.innerHTML='';b.style.gridTemplateColumns='repeat('+n+',1fr) minmax(40px,.7fr)';
+    b.style.setProperty('--fs',{3:'clamp(26px,9vw,46px)',4:'clamp(20px,6.5vw,36px)',5:'clamp(16px,5vw,28px)'}[n]);
+    cells=[];sums=[];
+    function sumEl(k,label){var s=document.createElement('div');s.className='s';s.dataset.l=k;s.dataset.label=label||'';sums[k]=s;return s}
+    for(var c=0;c<n;c++){var e=document.createElement('div');e.className='s blank';b.appendChild(e)}
+    b.appendChild(sumEl(2*n+1,'↗ '));
+    for(var r=0;r<n;r++){for(c=0;c<n;c++){var d=document.createElement('div');d.className='c';d.dataset.i=r*n+c;d.setAttribute('role','button');b.appendChild(d);cells.push(d)}
+      b.appendChild(sumEl(r))}
+    for(c=0;c<n;c++)b.appendChild(sumEl(n+c));
+    b.appendChild(sumEl(2*n,'↘ '));
+    var tr=$('tray');tr.innerHTML='';trayBtns=[];
+    for(var x=1;x<=N2;x++){var bt=document.createElement('button');bt.textContent=x;bt.dataset.v=x;tr.appendChild(bt);trayBtns[x]=bt}
+    var del=document.createElement('button');del.className='wide';del.textContent='지우기';del.dataset.v=0;tr.appendChild(del);
+    $('magic').textContent=M;
+    clearInterval(tick);t0=Date.now();tick=setInterval(function(){if(!done)$('time').textContent=fmt(Math.floor((Date.now()-t0)/1000))},500);$('time').textContent='00:00';
+    msg(k?'굵은 수는 처음부터 주어진 수예요. 나머지 칸을 채워 보세요.':'빈 판에서 시작합니다. 한 줄의 합은 '+M+'예요.');render()}
+
+  function lineSum(L){var s=0,e=0;L.forEach(function(i){if(val[i])s+=val[i];else e++});return{s:s,e:e}}
+  function render(){var usedAt={},okLines=0,filled=0;
+    val.forEach(function(x,i){if(x){usedAt[x]=i;filled++}});
+    var selLines=sel>=0?cellLines[sel]:[];
+    cells.forEach(function(d,i){d.textContent=val[i]||'';d.classList.toggle('given',given[i]);d.classList.toggle('sel',i===sel);d.classList.toggle('tip',i===tip);
+      d.classList.toggle('line',sel>=0&&i!==sel&&cellLines[i].some(function(k){return selLines.indexOf(k)>=0}));
+      d.setAttribute('aria-label',(Math.floor(i/n)+1)+'행 '+(i%n+1)+'열 '+(val[i]||'빈 칸'))});
+    lines.forEach(function(L,k){var r=lineSum(L),s=sums[k];if(!r.e&&r.s===M)okLines++;
+      s.textContent=s.dataset.label+r.s;s.classList.toggle('ok',!r.e&&r.s===M);s.classList.toggle('over',r.s>M||(!r.e&&r.s!==M));s.classList.toggle('hl',selLines.indexOf(k)>=0)});
+    for(var x=1;x<=N2;x++)trayBtns[x].classList.toggle('done',usedAt[x]!==undefined);
+    $('filled').textContent=filled+' / '+N2;$('lines').textContent=okLines+' / '+(2*n+2);
+    $('undo').disabled=!hist.length||done;
+    return{filled:filled,okLines:okLines}}
+
+  function put(i,x){if(done||i<0||given[i]||demoT)return;
+    if(x&&val[i]===x)return;
+    var j=x?val.indexOf(x):-1;
+    if(j>=0&&given[j]){msg(x+'은(는) 처음부터 주어진 수라서 옮길 수 없어요.',true);return}
+    hist.push([i,val[i],j,j>=0?val[j]:0]);if(j>=0)val[j]=0;val[i]=x;tip=-1;
+    cells[i].classList.remove('pop');void cells[i].offsetWidth;if(x)cells[i].classList.add('pop');
+    var st=render();
+    if(st.filled===N2){if(st.okLines===2*n+2)win();else msg('모든 칸을 채웠지만 합이 '+M+'가 아닌 줄이 있어요. 빨간 합을 확인하세요.',true)}
+    else if(x){var bad=cellLines[i].some(function(k){var r=lineSum(lines[k]);return r.s>M||(!r.e&&r.s!==M)});
+      msg(bad?'이 수를 넣으면 합이 맞지 않는 줄이 생겨요.':'',bad);
+      if(!bad){var nx=-1;for(var s=1;s<=N2;s++){var c=(i+s)%N2;if(!val[c]&&!given[c]){nx=c;break}}if(nx>=0){sel=nx;render()}}}
+    else msg('')}
+  function win(){done=true;clearInterval(tick);render();
+    $('board').classList.remove('celebrate');void $('board').offsetWidth;$('board').classList.add('celebrate');
+    msg('완성했습니다! 모든 줄의 합이 '+M+'예요. 걸린 시간 '+fmt(Math.floor((Date.now()-t0)/1000)))}
+
+  function stopDemo(){if(demoT){clearInterval(demoT);demoT=null}}
+  function runDemo(){stopDemo();clearInterval(tick);done=true;hist=[];sel=-1;tip=-1;
+    val=new Array(N2).fill(0);given=new Array(N2).fill(false);cells.forEach(function(d){d.classList.remove('diag')});render();
+    var how=$('how'),steps=[],phase2=null;how.hidden=false;
+    if(n%2){steps=siamese().steps;
+      how.innerHTML='<b>시암 방법</b> (홀수 마방진)<br>① 1을 맨 윗줄 가운데에 씁니다.<br>② 다음 수는 <b>오른쪽 위</b> 칸에 씁니다. 판 밖으로 나가면 반대편으로 넘어갑니다.<br>③ 그 칸이 이미 차 있으면 <b>바로 아래</b> 칸에 씁니다.'}
+    else{for(var k=1;k<=N2;k++)steps.push([k-1,k]);phase2=true;
+      how.innerHTML='<b>대각선 바꾸기 방법</b> (4×4)<br>① 1부터 16까지 왼쪽 위부터 차례로 씁니다.<br>② 두 대각선 위의 수를 <b>17에서 뺀 수</b>(17−x)로 바꿉니다.<br>그러면 모든 줄의 합이 34가 됩니다.'}
+    var at=0;msg('만드는 과정을 보여 주는 중이에요…');
+    demoT=setInterval(function(){
+      if(at<steps.length){var s=steps[at++];val[s[0]]=s[1];render();cells[s[0]].classList.remove('pop');void cells[s[0]].offsetWidth;cells[s[0]].classList.add('pop');return}
+      if(phase2===true){phase2='swap';for(var r=0;r<n;r++){cells[r*n+r].classList.add('diag');cells[r*n+n-1-r].classList.add('diag')}msg('노란 칸(대각선)의 수를 17−x로 바꿉니다…');return}
+      if(phase2==='swap'){phase2=false;for(var r2=0;r2<n;r2++){[r2*n+r2,r2*n+n-1-r2].forEach(function(i){if(cells[i].dataset.sw!=='1'){val[i]=N2+1-val[i];cells[i].dataset.sw='1'}})}
+        cells.forEach(function(d){delete d.dataset.sw});render();return}
+      stopDemo();cells.forEach(function(d){d.classList.remove('diag')});
+      $('board').classList.remove('celebrate');void $('board').offsetWidth;$('board').classList.add('celebrate');
+      msg('완성! 모든 줄의 합이 '+M+'예요. 직접 풀려면 [새 문제]를 누르세요.')},n===5?160:n===3?420:260)}
+
+  $('board').addEventListener('click',function(e){var c=e.target.closest('.c');if(!c||demoT)return;var i=+c.dataset.i;if(given[i])return;sel=i;tip=-1;render()});
+  $('tray').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;if(sel<0){msg('먼저 채울 칸을 고르세요.',true);return}put(sel,+b.dataset.v)});
+  $('undo').onclick=function(){var h=hist.pop();if(!h)return;val[h[0]]=h[1];if(h[2]>=0)val[h[2]]=h[3];sel=h[0];tip=-1;msg('');render()};
+  $('hint').onclick=function(){if(done||demoT)return;
+    var r=solve(val,300000,false);
+    if(r.status==='none'){msg('지금 놓은 수로는 마방진을 완성할 수 없어요. 몇 개를 지우거나 옮겨 보세요.',true);return}
+    if(r.status==='limit'){msg('힌트를 찾기 어려워요. 수를 몇 개 더 놓거나 지운 뒤 다시 눌러 보세요.',true);return}
+    var order=[];if(sel>=0&&!val[sel])order.push(sel);for(var i=0;i<N2;i++)if(!val[i])order.push(i);
+    var c=order[0];if(c===undefined)return;sel=c;tip=c;render();msg('주황색 칸에는 '+r.grid[c]+'을(를) 넣으면 완성할 수 있어요.')};
+  $('solve').onclick=function(){if(done||demoT)return;
+    var r=solve(val,400000,false),from='지금 놓은 수를 살려서';
+    if(r.status!=='found'){var g=val.map(function(x,i){return given[i]?x:0});r=solve(g,400000,false);from='처음 문제에서 다시';
+      if(r.status!=='found')r={grid:target}}
+    hist=[];val=r.grid.slice();tip=-1;sel=-1;win();msg(from+' 완성했어요. 모든 줄의 합이 '+M+'입니다.')};
+  $('demo').onclick=runDemo;
+  $('newBtn').onclick=build;$('size').onchange=build;$('level').onchange=build;
+  document.addEventListener('keydown',function(e){if(e.target.tagName==='SELECT'||demoT||done)return;
+    var k=e.key;
+    if(/^[0-9]$/.test(k)&&sel>=0){e.preventDefault();clearTimeout(typedT);typed+=k;var v=+typed;
+      if(v===0){typed='';return}
+      if(v>N2){typed=k;v=+k;if(!v){typed='';return}}
+      if(v*10>N2){typed='';put(sel,v)}else typedT=setTimeout(function(){var t=+typed;typed='';if(t)put(sel,t)},650);return}
+    if((k==='Backspace'||k==='Delete')&&sel>=0){e.preventDefault();put(sel,0);return}
+    var mv={ArrowUp:-n,ArrowDown:n,ArrowLeft:-1,ArrowRight:1}[k];
+    if(mv!==undefined){e.preventDefault();if(sel<0)sel=0;else{var nx=sel+mv;if(nx>=0&&nx<N2&&!(Math.abs(mv)===1&&Math.floor(nx/n)!==Math.floor(sel/n)))sel=nx}tip=-1;render()}});
+  build();
+})();
+</script>
+</body>
+</html>

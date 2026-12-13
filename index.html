@@ -47,8 +47,8 @@
   .card{display:flex;flex-direction:column;background:rgba(253,253,251,.94);border:1px solid var(--line);border-radius:16px;overflow:hidden;text-decoration:none;color:inherit;
     transition:transform .25s cubic-bezier(.16,1,.3,1),box-shadow .25s,border-color .25s}
   .card:hover{transform:translateY(-4px);box-shadow:0 18px 40px rgba(27,67,50,.12);border-color:rgba(27,67,50,.35)}
-  .thumb{aspect-ratio:16/10;background:var(--bg-soft);display:flex;align-items:center;justify-content:center;border-bottom:1px solid var(--line)}
-  .thumb svg{height:78%;width:auto;max-width:80%}
+  .thumb{position:relative;flex:none;aspect-ratio:16/10;background:var(--bg-soft);border-bottom:1px solid var(--line)}
+  .thumb svg{position:absolute;left:10%;top:11%;width:80%;height:78%}
   .thumb text{font-family:'Segoe UI Symbol','Apple Symbols','Noto Sans Symbols 2','DejaVu Sans',serif}
   .card .body{padding:16px 18px 18px;display:flex;flex-direction:column;gap:8px;flex:1}
   .card .en{font-size:11px;font-weight:800;letter-spacing:.25em;color:var(--muted)}
@@ -102,6 +102,11 @@
         <div class="thumb"><svg viewBox="0 0 90 90" aria-hidden="true"><rect x="1" y="1" width="88" height="88" rx="4" fill="#FDFDFB" stroke="#1B4332" stroke-width="2"/><path d="M31 1v88M60 1v88M1 31h88M1 60h88" stroke="#1B4332" stroke-width="2"/><path d="M11 1v88M21 1v88M41 1v88M50 1v88M70 1v88M80 1v88M1 11h88M1 21h88M1 41h88M1 50h88M1 70h88M1 80h88" stroke="#1B4332" stroke-opacity=".2"/><g font-family="Malgun Gothic,sans-serif" font-size="8" font-weight="700" fill="#1B4332" text-anchor="middle"><text x="6" y="9">5</text><text x="26" y="19">3</text><text x="45" y="38">7</text><text x="65" y="28">1</text><text x="84" y="58">9</text><text x="16" y="67">4</text><text x="55" y="77">8</text><text x="75" y="87">2</text><text x="36" y="48">6</text></g></svg></div>
         <div class="body"><span class="en">SUDOKU</span><h3>스도쿠</h3><p>가로줄, 세로줄, 3×3 칸 어디에도 1~9가 한 번씩만 들어가도록 빈칸을 채우세요.</p>
           <div class="tags"><span>혼자</span><span>10~20분</span><span>난이도 3단계</span></div><span class="play">PLAY →</span></div>
+      </a>
+      <a class="card" data-cat="num" href="games/magic_square.html">
+        <div class="thumb"><svg viewBox="0 0 120 90" aria-hidden="true"><rect x="1" y="1" width="84" height="84" rx="4" fill="#FDFDFB" stroke="#1B4332" stroke-width="2"/><path d="M29 1v84M57 1v84M1 29h84M1 57h84" stroke="#1B4332" stroke-opacity=".35" stroke-width="1.5"/><rect x="1" y="29" width="84" height="28" fill="#CFE5D6" fill-opacity=".7"/><g font-family="Malgun Gothic,sans-serif" font-size="15" font-weight="800" fill="#1B4332" text-anchor="middle" dominant-baseline="middle"><text x="15" y="22">4</text><text x="43" y="22">9</text><text x="71" y="22">2</text><text x="15" y="50">3</text><text x="43" y="50">5</text><text x="71" y="50">7</text><text x="15" y="78">8</text><text x="43" y="78">1</text><text x="71" y="78">6</text></g><g font-family="Malgun Gothic,sans-serif" font-size="11" font-weight="800" text-anchor="middle"><rect x="92" y="33" width="26" height="20" rx="5" fill="#1B4332"/><text x="105" y="43" fill="#fff" dominant-baseline="middle">15</text></g><path d="M86 43h5" stroke="#1B4332" stroke-width="1.5"/></svg></div>
+        <div class="body"><span class="en">MAGIC SQUARE</span><h3>마방진</h3><p>가로·세로·대각선의 합이 모두 같아지도록 1부터 n²까지의 수를 한 번씩 채우세요.</p>
+          <div class="tags"><span>혼자</span><span>5~15분</span><span>3×3 ~ 5×5</span></div><span class="play">PLAY →</span></div>
       </a>
       <a class="card" data-cat="chess" href="games/knights_tour.html">
         <div class="thumb"><svg viewBox="0 0 90 90" aria-hidden="true"><rect x="1" y="1" width="88" height="88" rx="4" fill="#EFE6D2"/><g fill="#D9C7A3"><rect x="23" y="1" width="22" height="22"/><rect x="67" y="1" width="22" height="22"/><rect x="1" y="23" width="22" height="22"/><rect x="45" y="23" width="22" height="22"/><rect x="23" y="45" width="22" height="22"/><rect x="67" y="45" width="22" height="22"/><rect x="1" y="67" width="22" height="22"/><rect x="45" y="67" width="22" height="22"/></g><polyline points="12,78 34,56 56,78 78,56 56,34 34,12" fill="none" stroke="#1B4332" stroke-width="2.5" stroke-linejoin="round"/><g fill="#1B4332"><circle cx="12" cy="78" r="4"/><circle cx="34" cy="56" r="3"/><circle cx="56" cy="78" r="3"/><circle cx="78" cy="56" r="3"/><circle cx="56" cy="34" r="3"/></g><text x="78" y="40" text-anchor="middle" font-size="15" fill="#1B4332">♞</text></svg></div>
