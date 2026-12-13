@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>슬리더링크</title>
+<link rel="stylesheet" href="../assets/common.css">
+<style>
+  .slk{width:min(540px,92vw);aspect-ratio:1;display:block;background:#FDFDFB;border:1px solid var(--line);border-radius:12px;user-select:none;touch-action:none}
+  .slk .hit{stroke:transparent;stroke-linecap:round;cursor:pointer}
+  .slk .hit:hover+.ln.off{stroke:rgba(27,67,50,.18)}
+  .slk .ln{stroke-linecap:round;pointer-events:none;transition:stroke .12s}
+  .slk .ln.off{stroke:transparent}
+  .slk .ln.on{stroke:var(--green)}
+  .slk .ln.on.wrong{stroke:var(--bad)}
+  .slk .ln.tip{stroke:#E0A526;animation:blink 1s ease-in-out infinite}
+  .slk .xm{stroke:#B0A48E;stroke-linecap:round;pointer-events:none}
+  .slk .xm.tip{stroke:#E0A526}
+  .slk .dot{fill:#2C2A29;pointer-events:none}
+  .slk .num{font-family:"Malgun Gothic",sans-serif;font-weight:700;text-anchor:middle;dominant-baseline:central;fill:var(--ink);pointer-events:none}
+  .slk .num.ok{fill:#2F8F5B}
+  .slk .num.over{fill:var(--bad)}
+  .slk.win .ln.on{stroke:#2F8F5B}
+  @keyframes blink{50%{opacity:.35}}
+  .legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:10px;font-size:12.5px;color:var(--muted)}
+  .legend i{display:inline-block;vertical-align:middle;margin-right:5px}
+</style>
+</head>
+<body>
+<canvas id="bg-canvas"></canvas>
+<div class="wrap">
+  <nav class="top-navbar">
+    <a class="back-btn" href="../index.html">← BACK</a>
+    <div class="navbar-brand-text">SLITHERLINK</div>
+  </nav>
+  <main class="game-page">
+    <div class="game-head">
+      <div><h1>슬리더링크</h1><p>점과 점 사이에 선을 그어 끊기지 않는 고리 하나를 만드세요. 숫자는 그 칸의 네 변 중 선이 그어진 변의 개수예요.</p></div>
+      <div class="row">
+        <select class="sel" id="size" aria-label="판 크기"><option value="5">5 × 5</option><option value="6" selected>6 × 6</option><option value="7">7 × 7</option><option value="8">8 × 8</option><option value="10">10 × 10</option></select>
+        <select class="sel" id="level" aria-label="난이도"><option value="easy">쉬움</option><option value="mid" selected>보통</option><option value="hard">어려움</option></select>
+        <button class="btn primary" id="newBtn">새 문제</button>
+      </div>
+    </div>
+    <div class="game-grid">
+      <div class="board-box">
+        <svg class="slk" id="board" role="img" aria-label="슬리더링크 판"></svg>
+        <div class="legend">
+          <span><i style="width:22px;height:4px;background:var(--green);border-radius:2px"></i>선</span>
+          <span><i style="color:#B0A48E;font-weight:800;font-style:normal">×</i>선이 없다고 표시</span>
+          <span><i style="width:10px;height:10px;border-radius:50%;background:#2F8F5B"></i>숫자 조건 만족</span>
+          <span><i style="width:10px;height:10px;border-radius:50%;background:var(--bad)"></i>선이 너무 많음</span>
+        </div>
+        <p class="msg" id="msg" aria-live="polite"></p>
+      </div>
+      <aside>
+        <div class="panel">
+          <h2>기록</h2>
+          <div class="stats">
+            <div class="stat"><b id="clues">0 / 0</b><span>맞춘 숫자</span></div>
+            <div class="stat"><b id="time">00:00</b><span>시간</span></div>
+          </div>
+          <div class="row" style="margin-top:12px">
+            <button class="btn" id="undo">되돌리기</button>
+            <button class="btn" id="hint">힌트</button>
+            <button class="btn" id="check">확인</button>
+          </div>
+          <div class="row" style="margin-top:8px">
+            <button class="btn" id="clear">모두 지우기</button>
+            <button class="btn" id="solve">정답 보기</button>
+          </div>
+        </div>
+        <div class="panel">
+          <h2>규칙과 조작</h2>
+          <ul class="rules">
+            <li>선은 하나로 이어진 <b>닫힌 고리</b>여야 합니다. 갈라지거나 교차하면 안 돼요.</li>
+            <li>숫자는 그 칸을 둘러싼 네 변 중 선이 지나는 변의 개수(1~3)입니다. 숫자가 없는 칸은 몇 개든 괜찮아요.</li>
+            <li>변을 누를 때마다 <b>선 → × → 빈칸</b> 순서로 바뀝니다. 오른쪽 클릭(길게 누르기)은 × 를 바로 놓아요.</li>
+            <li>누른 채로 끌면 여러 변을 한 번에 같은 상태로 바꿀 수 있어요.</li>
+            <li>요령: 한 점에는 선이 0개 또는 2개만 모입니다. 모서리의 3은 바깥 두 변이 반드시 선이에요.</li>
+          </ul>
+        </div>
+      </aside>
+    </div>
+  </main>
+</div>
+<script src="../assets/bg.js"></script>
+<script>
+(function(){
+  'use strict';
+  var $=function(id){return document.getElementById(id)};
+  var SVGNS='http://www.w3.org/2000/svg';
+  var n,H,E,V,eV,eC,vE,cE,clue,sol,st,hist,tipE=-1,done=false,t0=0,tick=null,lineEls,xEls,numEls,showWrong=false;
+  var KEEP={easy:.62,mid:.48,hard:0};
+
+  function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=a[i];a[i]=a[j];a[j]=t}return a}
+  function msg(t,bad){$('msg').textContent=t;$('msg').className='msg'+(bad?' bad':'')}
+  function fmt(s){return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
+  var hE=function(r,c){return r*n+c},vEd=function(r,c){return H+r*(n+1)+c},vx=function(r,c){return r*(n+1)+c};
+
+  function topo(){H=(n+1)*n;E=H+n*(n+1);V=(n+1)*(n+1);eV=[];eC=[];vE=[];cE=[];var r,c,i;
+    for(i=0;i<V;i++)vE.push([]);for(i=0;i<E;i++)eC.push([]);
+    for(r=0;r<=n;r++)for(c=0;c<n;c++){var e=hE(r,c);eV[e]=[vx(r,c),vx(r,c+1)];if(r>0)eC[e].push((r-1)*n+c);if(r<n)eC[e].push(r*n+c)}
+    for(r=0;r<n;r++)for(c=0;c<=n;c++){var f=vEd(r,c);eV[f]=[vx(r,c),vx(r+1,c)];if(c>0)eC[f].push(r*n+c-1);if(c<n)eC[f].push(r*n+c)}
+    for(i=0;i<E;i++){vE[eV[i][0]].push(i);vE[eV[i][1]].push(i)}
+    for(r=0;r<n;r++)for(c=0;c<n;c++)cE.push([hE(r,c),hE(r+1,c),vEd(r,c),vEd(r,c+1)])}
+
+  // ── 고리 만들기: 안쪽 칸 영역을 키우되 바깥이 끊기지 않고, 꼭짓점에서 고리가 맞닿지 않게 ──
+  function makeLoop(){
+    var ins=new Array(n*n).fill(false),cnt=1,target=Math.round(n*n*(.42+Math.random()*.16));
+    ins[Math.floor(Math.random()*n*n)]=true;
+    function IN(r,c){return r>=0&&c>=0&&r<n&&c<n&&ins[r*n+c]}
+    function outsideOK(){var seen=new Array(n*n).fill(false),q=[],tot=0,got=0,i,r,c;
+      for(i=0;i<n*n;i++)if(!ins[i]){tot++;r=Math.floor(i/n);c=i%n;if(r===0||c===0||r===n-1||c===n-1){seen[i]=true;q.push(i)}}
+      while(q.length){i=q.pop();got++;r=Math.floor(i/n);c=i%n;[[r-1,c],[r+1,c],[r,c-1],[r,c+1]].forEach(function(p){if(p[0]>=0&&p[1]>=0&&p[0]<n&&p[1]<n){var j=p[0]*n+p[1];if(!ins[j]&&!seen[j]){seen[j]=true;q.push(j)}}})}
+      return got===tot}
+    function vertexOK(r,c){for(var dr=0;dr<=1;dr++)for(var dc=0;dc<=1;dc++){var R=r+dr,C=c+dc;
+      var a=IN(R-1,C-1),b=IN(R-1,C),d=IN(R,C-1),e=IN(R,C);if(a===e&&b===d&&a!==b)return false}return true}
+    var fails=0;
+    while(cnt<target&&fails<4){var cand=[];
+      for(var i=0;i<n*n;i++)if(!ins[i]){var r=Math.floor(i/n),c=i%n,k=(IN(r-1,c)?1:0)+(IN(r+1,c)?1:0)+(IN(r,c-1)?1:0)+(IN(r,c+1)?1:0);
+        if(k){cand.push(i);if(k===1)cand.push(i,i)}}
+      shuffle(cand);var added=false;
+      for(var j=0;j<cand.length;j++){var x=cand[j];ins[x]=true;
+        if(vertexOK(Math.floor(x/n),x%n)&&outsideOK()){added=true;cnt++;break}ins[x]=false}
+      if(!added)fails++}
+    var s=new Uint8Array(E);
+    for(var e=0;e<E;e++){var cs=eC[e],a=cs.length===2?ins[cs[0]]:ins[cs[0]],b=cs.length===2?ins[cs[1]]:false;s[e]=(a!==b)?1:0}
+    return s}
+
+  // ── 풀이기: 숫자·꼭짓점 조건 전파 + 고리 하나 조건 + 백트래킹 ──
+  function countSolutions(cl,maxSol,maxNodes){
+    var nodes=0,count=0,found=null;
+    function newState(){var S={st:new Int8Array(E).fill(-1),deg:new Int8Array(V),end:new Int16Array(V),len:new Int16Array(V),on:0,closed:false,q:[]};
+      for(var i=0;i<V;i++)S.end[i]=i;return S}
+    function clone(S){return{st:S.st.slice(),deg:S.deg.slice(),end:S.end.slice(),len:S.len.slice(),on:S.on,closed:S.closed,q:[]}}
+    function assign(S,e,val){if(S.st[e]!==-1)return S.st[e]===val;S.st[e]=val;
+      var u=eV[e][0],v=eV[e][1];S.q.push(u+0.5,v+0.5);eC[e].forEach(function(c){S.q.push(-1-c)});
+      if(val===0)return true;
+      if(S.closed||S.deg[u]>=2||S.deg[v]>=2)return false;
+      S.on++;
+      if(S.deg[u]===1&&S.deg[v]===1&&S.end[u]===v){S.deg[u]++;S.deg[v]++;
+        if(S.len[u]+1!==S.on)return false;
+        S.closed=true;for(var k=0;k<E;k++)if(S.st[k]===-1){S.st[k]=0}
+        for(var c=0;c<n*n;c++)S.q.push(-1-c);return true}
+      var a=S.deg[u]?S.end[u]:u,la=S.deg[u]?S.len[u]:0,b=S.deg[v]?S.end[v]:v,lb=S.deg[v]?S.len[v]:0;
+      S.deg[u]++;S.deg[v]++;var L=la+lb+1;S.end[a]=b;S.end[b]=a;S.len[a]=S.len[b]=L;return true}
+    function propagate(S){
+      while(S.q.length){var x=S.q.pop(),i,on=0,unk=0,list;
+        if(x<0){var c=-1-x;if(cl[c]<0)continue;list=cE[c];
+          for(i=0;i<4;i++){var s=S.st[list[i]];if(s===1)on++;else if(s===-1)unk++}
+          if(on>cl[c]||on+unk<cl[c])return false;
+          if(unk&&on===cl[c]){for(i=0;i<4;i++)if(S.st[list[i]]===-1&&!assign(S,list[i],0))return false}
+          else if(unk&&on+unk===cl[c]){for(i=0;i<4;i++)if(S.st[list[i]]===-1&&!assign(S,list[i],1))return false}}
+        else{var v=x-0.5;list=vE[v];
+          for(i=0;i<list.length;i++){var s2=S.st[list[i]];if(s2===1)on++;else if(s2===-1)unk++}
+          if(on>2||(on===1&&unk===0))return false;
+          if(!unk)continue;
+          if(on===2||(on===0&&unk===1)){for(i=0;i<list.length;i++)if(S.st[list[i]]===-1&&!assign(S,list[i],0))return false}
+          else if(on===1&&unk===1){for(i=0;i<list.length;i++)if(S.st[list[i]]===-1&&!assign(S,list[i],1))return false}}}
+      return true}
+    function pick(S){
+      for(var v=0;v<V;v++)if(S.deg[v]===1){var L=vE[v];for(var i=0;i<L.length;i++)if(S.st[L[i]]===-1)return L[i]}
+      var best=-1,bv=-1;for(var c=0;c<n*n;c++)if(cl[c]>bv){for(var j=0;j<4;j++)if(S.st[cE[c][j]]===-1){best=cE[c][j];bv=cl[c];break}}
+      if(best>=0)return best;
+      for(var e=0;e<E;e++)if(S.st[e]===-1)return e;return -1}
+    function rec(S){if(count>=maxSol)return;if(++nodes>maxNodes)throw 'limit';
+      if(!propagate(S))return;
+      if(S.closed){count++;if(!found)found=S.st.slice();return}
+      var e=pick(S);if(e<0)return;
+      var A=clone(S);if(assign(A,e,1))rec(A);
+      if(count>=maxSol)return;
+      var B=clone(S);if(assign(B,e,0))rec(B)}
+    var S0=newState();for(var c=0;c<n*n;c++)S0.q.push(-1-c);
+    try{rec(S0)}catch(err){if(err==='limit')return{count:-1};throw err}
+    return{count:count,sol:found}}
+
+  function generate(){
+    for(var tries=0;tries<30;tries++){
+      var s=makeLoop(),full=[],i;
+      for(var c=0;c<n*n;c++){var k=0;for(i=0;i<4;i++)k+=s[cE[c][i]];full.push(k)}
+      var cl=full.map(function(k){return(k>=1&&k<=3)?k:-1});
+      var r=countSolutions(cl,2,20000);if(r.count!==1)continue;
+      var shown=cl.filter(function(k){return k>0}).length,keep=Math.round(n*n*KEEP[$('level').value]);
+      var order=shuffle(cl.map(function(k,j){return j}).filter(function(j){return cl[j]>0}));
+      for(var o=0;o<order.length&&shown>keep;o++){var j=order[o],save=cl[j];cl[j]=-1;
+        var rr=countSolutions(cl,2,6000);if(rr.count===1)shown--;else cl[j]=save}
+      return{clue:cl,sol:s}}
+    return null}
+
+  // ── 화면 ──
+  var U=40,P=14;
+  function el(tag,attrs,parent){var e=document.createElementNS(SVGNS,tag);for(var k in attrs)e.setAttribute(k,attrs[k]);if(parent)parent.appendChild(e);return e}
+  function pt(v){return[P+(v%(n+1))*U,P+Math.floor(v/(n+1))*U]}
+  function draw(){var b=$('board');b.innerHTML='';b.setAttribute('viewBox','0 0 '+(2*P+n*U)+' '+(2*P+n*U));
+    b.classList.remove('win');lineEls=[];xEls=[];numEls=[];
+    var gN=el('g',{},b),gL=el('g',{},b),gD=el('g',{},b);
+    for(var c=0;c<n*n;c++){var x=P+(c%n)*U+U/2,y=P+Math.floor(c/n)*U+U/2;
+      var t=el('text',{x:x,y:y,'class':'num','font-size':U*.55},gN);t.textContent=clue[c]>0?clue[c]:'';numEls.push(t)}
+    for(var e=0;e<E;e++){var a=pt(eV[e][0]),d=pt(eV[e][1]),mx=(a[0]+d[0])/2,my=(a[1]+d[1])/2;
+      var hit=el('line',{x1:a[0],y1:a[1],x2:d[0],y2:d[1],'class':'hit','stroke-width':U*.42,'data-e':e},gL);
+      lineEls.push(el('line',{x1:a[0],y1:a[1],x2:d[0],y2:d[1],'class':'ln off','stroke-width':U*.13},gL));
+      var s=U*.1;xEls.push(el('path',{d:'M'+(mx-s)+' '+(my-s)+'L'+(mx+s)+' '+(my+s)+'M'+(mx+s)+' '+(my-s)+'L'+(mx-s)+' '+(my+s),'class':'xm','stroke-width':U*.05,visibility:'hidden'},gL))}
+    for(var v=0;v<V;v++){var p=pt(v);el('circle',{cx:p[0],cy:p[1],r:U*.07,'class':'dot'},gD)}}
+
+  function render(){var ok=0,total=0;
+    for(var e=0;e<E;e++){var L=lineEls[e];L.setAttribute('class','ln '+(st[e]===1?'on':'off')+(showWrong&&st[e]===1&&!sol[e]?' wrong':'')+(e===tipE&&sol[e]?' tip':''));
+      xEls[e].style.visibility=(st[e]===2||(e===tipE&&!sol[e]))?'visible':'hidden';xEls[e].setAttribute('class','xm'+(e===tipE&&!sol[e]?' tip':''))}
+    for(var c=0;c<n*n;c++){if(clue[c]<0)continue;total++;var k=0;for(var i=0;i<4;i++)if(st[cE[c][i]]===1)k++;
+      numEls[c].setAttribute('class','num'+(k===clue[c]?' ok':k>clue[c]?' over':''));if(k===clue[c])ok++}
+    $('clues').textContent=ok+' / '+total;$('undo').disabled=!hist.length||done}
+
+  function solved(){for(var e=0;e<E;e++)if((st[e]===1)!==!!sol[e])return false;return true}
+  function after(){tipE=-1;showWrong=false;render();
+    if(solved()){done=true;clearInterval(tick);$('board').classList.add('win');render();
+      var b=$('board');b.classList.remove('celebrate');void b.getBoundingClientRect();b.classList.add('celebrate');
+      msg('완성했습니다! 하나로 이어진 고리를 찾았어요. 걸린 시간 '+fmt(Math.floor((Date.now()-t0)/1000)));return}
+    var bad=false;for(var v=0;v<V&&!bad;v++){var k=0;vE[v].forEach(function(e){if(st[e]===1)k++});if(k>2)bad=true}
+    msg(bad?'한 점에 선이 3개 이상 모였어요. 고리는 갈라질 수 없어요.':'',bad)}
+
+  // 끌어서 여러 변 바꾸기
+  var dragVal=null,dragSet=null,batch=null;
+  function setEdge(e,v){if(st[e]===v)return;batch.push([e,st[e]]);st[e]=v}
+  function edgeAt(x,y){var t=document.elementFromPoint(x,y);return t&&t.classList&&t.classList.contains('hit')?+t.dataset.e:-1}
+  $('board').addEventListener('contextmenu',function(e){e.preventDefault()});
+  $('board').addEventListener('pointerdown',function(ev){if(done)return;var e=edgeAt(ev.clientX,ev.clientY);if(e<0)return;ev.preventDefault();
+    dragVal=ev.button===2?(st[e]===2?0:2):(st[e]+1)%3;dragSet={};batch=[];dragSet[e]=1;setEdge(e,dragVal);after();
+    try{$('board').setPointerCapture(ev.pointerId)}catch(_){}});
+  $('board').addEventListener('pointermove',function(ev){if(dragVal===null)return;var e=edgeAt(ev.clientX,ev.clientY);if(e<0||dragSet[e])return;dragSet[e]=1;setEdge(e,dragVal);after()});
+  function endDrag(){if(dragVal===null)return;if(batch.length)hist.push(batch);dragVal=null;batch=null;render()}
+  $('board').addEventListener('pointerup',endDrag);$('board').addEventListener('pointercancel',endDrag);
+
+  $('undo').onclick=function(){var b=hist.pop();if(!b)return;for(var i=b.length-1;i>=0;i--)st[b[i][0]]=b[i][1];after()};
+  $('clear').onclick=function(){if(done)return;var b=[];for(var e=0;e<E;e++)if(st[e]){b.push([e,st[e]]);st[e]=0}if(b.length)hist.push(b);after()};
+  $('check').onclick=function(){if(done)return;var w=0,x=0;for(var e=0;e<E;e++){if(st[e]===1&&!sol[e])w++;if(st[e]===2&&sol[e])x++}
+    showWrong=true;tipE=-1;render();
+    if(!w&&!x)msg('지금까지 그은 선과 × 표시는 모두 맞아요. 계속해 보세요!');else msg('틀린 선 '+w+'개(빨간색), 잘못 놓은 × '+x+'개가 있어요.',true)};
+  $('hint').onclick=function(){if(done)return;showWrong=false;
+    for(var e=0;e<E;e++)if(st[e]===1&&!sol[e]){tipE=-1;showWrong=true;render();msg('빨간 선은 정답에 없는 선이에요.',true);return}
+    for(var e2=0;e2<E;e2++)if(st[e2]===2&&sol[e2]){tipE=e2;render();msg('주황색 × 자리에는 사실 선이 들어가요.',true);return}
+    // 지금 상태에서 추론으로 확정되는 칸을 우선 알려 줌
+    var cand=[];for(var e3=0;e3<E;e3++)if(sol[e3]&&st[e3]!==1)cand.push(e3);
+    var near=cand.filter(function(e){return eC[e].some(function(c){return clue[c]===3})||eV[e].some(function(v){return vE[v].some(function(f){return st[f]===1})})});
+    var pickE=(near.length?near:cand)[0];if(pickE===undefined)return;tipE=pickE;render();msg('주황색으로 깜박이는 변에 선을 그어 보세요.')};
+  $('solve').onclick=function(){if(done)return;var b=[];for(var e=0;e<E;e++){var v=sol[e]?1:(st[e]===2?2:0);if(st[e]!==v){b.push([e,st[e]]);st[e]=v}}
+    hist.push(b);after();msg('정답 고리를 보여 드렸어요. [새 문제]로 다시 도전해 보세요.')};
+
+  function build(){n=+$('size').value;topo();msg('문제를 만드는 중…');
+    setTimeout(function(){var g=generate();if(!g){msg('문제를 만들지 못했어요. 다시 눌러 주세요.',true);return}
+      clue=g.clue;sol=g.sol;st=new Uint8Array(E);hist=[];tipE=-1;done=false;showWrong=false;draw();render();
+      clearInterval(tick);t0=Date.now();$('time').textContent='00:00';tick=setInterval(function(){if(!done)$('time').textContent=fmt(Math.floor((Date.now()-t0)/1000))},500);
+      msg('')},20)}
+  $('newBtn').onclick=build;$('size').onchange=build;$('level').onchange=build;
+  window.__slk={get sol(){return sol},get st(){return st},get E(){return E},get clue(){return clue}};
+  build();
+})();
+</script>
+</body>
+</html>
