@@ -48,6 +48,7 @@
           <div class="row" style="margin-top:12px">
             <button class="btn" id="hint">힌트</button>
             <button class="btn" id="solve">해 하나 보기</button>
+            <button class="btn check" id="check">정답 확인</button>
           </div>
           <div class="row" style="margin-top:10px">
             <label style="font-size:13px;color:#5C564F"><input type="checkbox" id="showHit"> 공격받는 칸 보기</label>
@@ -125,6 +126,13 @@
       for(var c=0;c<N&&!res;c++)if(!col[c]&&!d1[r+c]&&!d2[r-c+N]){col[c]=d1[r+c]=d2[r-c+N]=1;cols[r]=c;rec(r+1);col[c]=d1[r+c]=d2[r-c+N]=0}})(0);
     var s=res||first;if(!s){msg(N+'×'+N+' 판에는 해가 없어요.',true);return}
     q={};s.forEach(function(c,r){q[r*N+c]=1});after()};
+  $('check').onclick=function(){tip=-1;render();var L=list();
+    if(ok()){msg('정답입니다! 퀸 '+N+'개가 서로 공격하지 않아요.');return}
+    var bad=L.filter(function(a){return L.some(function(b){return a!==b&&attacks(a,b)})}).length;
+    if(bad){msg('서로 공격하는 퀸이 '+bad+'개 있어요(빨간색). 옮겨 보세요.',true);return}
+    if(!L.length){msg('아직 놓은 퀸이 없어요.',true);return}
+    if(complete())msg('충돌은 없어요. 지금 배치를 살려 퀸 '+(N-L.length)+'개를 더 놓으면 완성할 수 있어요.');
+    else msg('충돌은 없지만, 지금 배치로는 퀸 '+N+'개를 모두 놓을 수 없어요. 몇 개를 옮겨 보세요.',true)};
   $('clear').onclick=function(){q={};tip=-1;msg('');render()};
   $('size').onchange=build;$('showHit').onchange=render;
   build();
